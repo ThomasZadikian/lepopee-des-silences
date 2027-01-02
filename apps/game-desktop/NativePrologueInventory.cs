@@ -213,7 +213,7 @@ internal sealed partial class NativePrologueInventory
     }
     readonly Dictionary<string,RunItem> collected=new(StringComparer.Ordinal);
     readonly PlayerRuntimeState player;
-    static readonly Dictionary<string,(int Vitality,int Mana)> CompanionLimits=HallStarterRoster.Create()
+    static readonly Dictionary<string,(int Vitality,int Mana)> CompanionLimits=CampaignStarterRoster.Create()
         .Where(e=>e.Slug is "mane" or "thomas" or "mina")
         .ToDictionary(e=>e.Slug,e=>(e.Stats.MaxVitality,e.Stats.Mana),StringComparer.Ordinal);
     readonly Dictionary<string,PlayerRuntimeState> companions=new(StringComparer.Ordinal);

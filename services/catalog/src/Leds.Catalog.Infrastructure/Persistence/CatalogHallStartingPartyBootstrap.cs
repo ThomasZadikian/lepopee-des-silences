@@ -16,7 +16,7 @@ internal static class CatalogHallStartingPartyBootstrap
 
     internal static async Task ApplyAsync(CatalogDbContext context, CancellationToken ct)
     {
-        var starters = HallStarterRoster.Create();
+        var starters = CampaignStarterRoster.Create();
         const string originalVersion = "hall-starter-1";
         const string thomasVersion = "hall-starter-2";
         var starterKeys = starters.Select(starter => $"npc.hall-starter-{starter.Slug}").ToArray();

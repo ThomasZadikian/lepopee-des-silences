@@ -6,12 +6,12 @@ using Leds.GameEngine.Domain.Nodes;
 using Leds.GameEngine.Domain.Rooms;
 using Leds.GameEngine.Domain.Runs;
 
-// Dedicated visual comparison with the archived four-versus-three Hall captures.
+// Dedicated visual comparison with the four-versus-three campaign formation.
 // Temporary developer encounter only; these controlled test numbers are not enemy
 // sheets, progression, or a scenario connection. Commands use the real engine.
 internal static class BattleCharsetReference
 {
-    internal const string Key="charset-reference-hall", Horizon="lavis-horizon-proof";
+    internal const string Key="charset-reference-campaign", Horizon="lavis-horizon-proof";
     internal const string Arts="lavis-arts", Talents="lavis-talents", Analysis="lavis-analyse", Earth="lavis-earth-proof", Wind="lavis-wind-proof", MinaEarth="lavis-mina-earth-proof", MinaWind="lavis-mina-wind-proof", MinaDark="lavis-mina-dark-proof", HizumiLight="lavis-hizumi-light-proof", HizumiWater="lavis-hizumi-water-proof";
     internal static Run Start(string name,DateTimeOffset now,string preset=Key)
     {
@@ -46,16 +46,16 @@ internal static class BattleCharsetReference
             characterInstanceId:s.CharacterId,sourceDefinitionKey:s.DefinitionKey),new SideBattlePosition(heroes[i].Rank,i))).ToArray();
         var enemyData=new (string Key,string Name,SideBattleRank Rank)[]
         {
-            ("canon.enemy.porteur-plateau","Porteur de Plateau",SideBattleRank.Front),
-            ("canon.enemy.sentinelle-seuil","Sentinelle",SideBattleRank.Middle),
-            ("canon.enemy.majordome","Majordome",SideBattleRank.Back)
+            ("developer.training.fist","Mannequin de frappe",SideBattleRank.Front),
+            ("developer.enemy.training-warden","Mannequin de garde",SideBattleRank.Middle),
+            ("developer.training.mage","Mannequin de magie",SideBattleRank.Back)
         };
         if(preset==Horizon)enemyData=[(PrologueEnemySkills.WatcherKey,"Veilleur",SideBattleRank.Front),(PrologueEnemySkills.ParticleKey,"Particule I",SideBattleRank.Middle),(PrologueEnemySkills.ParticleKey,"Particule II",SideBattleRank.Back)];
         var enemies=enemyData.Select((e,i)=>(preset==Analysis && i==1
-            ? Leds.GameEngine.Application.DevTools.DeveloperSentinelTraining.Create(5,"bastion","Rare")
+            ? Combatant.CreateEnemy(e.Key,e.Name,"Guard",105,startingGuard:6,attackPower:9,defense:15,speed:7,magicDefense:60,mana:65,rarity:"Common",talentLoadout:AnalysisTalents(e.Rank))
             : preset==Horizon?HorizonEnemy(e.Key,e.Name,e.Rank,i)
             : Combatant.CreateEnemy(e.Key,e.Name,"Guard",preset is MinaWind or MinaDark or HizumiLight or HizumiWater?500:95,
-            attackPower:9,defense:3,speed:15-i,mana:30,rarity:"Common"),new SideBattlePosition(e.Rank,i))).ToArray();
+            attackPower:9,defense:3,speed:15-i,mana:30,rarity:"Common",talentLoadout:preset==Analysis?AnalysisTalents(e.Rank):null),new SideBattlePosition(e.Rank,i))).ToArray();
         run.StartTacticalCombat(TacticalCombat.Create(CombatId.New(),run.Id,room.Id,site.Id,allies,enemies,now.UtcDateTime,
             canFlee:true,emotionalAffinityMatrix:matrix));
         if(lavis)
@@ -114,6 +114,12 @@ internal static class BattleCharsetReference
             RunItemType.Consumable,RunItemRarity.Common,1,RunItemEffectType.Heal,10,isUsableInCombat:true));
         return run;
     }
+    private static EnemyTalentLoadout AnalysisTalents(SideBattleRank rank)=>new(5,4,false,"Atelier de contrôle",rank,
+        [new("Garde de contrôle","Fiche fictive de l’atelier, sans pouvoir scénaristique.","innate"),
+         new("Résistance","Contrôle du descriptif et du changement d’onglet.","talent"),
+         new("Observation","Contrôle de la présentation du talent.","talent"),
+         new("Défense","Contrôle de la présentation du talent.","talent"),
+         new("Vigilance","Contrôle de la présentation du talent.","talent")]);
     private static Combatant HorizonEnemy(string key,string name,SideBattleRank rank,int index)
     {
         // Six illustrative entries only in this disposable proof. No campaign catalogue mutations.

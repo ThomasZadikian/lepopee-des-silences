@@ -1,7 +1,7 @@
 namespace Leds.GameEngine.Application.Runs;
 
 /// <summary>Story display names. Definition keys and the player's saved first name remain independent.</summary>
-public static class PalaceHeroNames
+public static class CampaignHeroNames
 {
     private const string Surname = " Hisore";
 

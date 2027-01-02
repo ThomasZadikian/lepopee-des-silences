@@ -22,7 +22,7 @@ internal sealed class MinaDreamBattleSession : IBattleSession
     public IReadOnlyList<TacticalCombatEventDto> Opening=>[];
     internal MinaDreamBattleSession(NativePrologueInventory inventory)
     {
-        var stats=HallStarterRoster.Create().Single(e=>e.Slug=="mina").Stats;
+        var stats=CampaignStarterRoster.Create().Single(e=>e.Slug=="mina").Stats;
         int maxHp=inventory.MaxVitalityFor("mina");int maxMana=stats.Mana;
         mina=Combatant.Create(CombatantId.New(),"character.mina","Mina Omoncul",CombatantSide.Player,"Protagonist",
             maxHp,Math.Max(1,inventory.VitalityFor("mina")),stats.StartingGuard,stats.StartingGuard,inventory.ManaFor("mina"),0,

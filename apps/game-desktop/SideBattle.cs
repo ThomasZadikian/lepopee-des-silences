@@ -184,8 +184,8 @@ public partial class SideBattle : Control
         if(!IsClearing&&bound==null)
         {
             bool lavis=key is BattleCharsetReference.Arts or BattleCharsetReference.Talents or BattleCharsetReference.Analysis or BattleCharsetReference.Earth or BattleCharsetReference.Wind or BattleCharsetReference.MinaEarth or BattleCharsetReference.MinaWind or BattleCharsetReference.MinaDark or BattleCharsetReference.HizumiLight or BattleCharsetReference.HizumiWater or BattleCharsetReference.Horizon;
-            backdrop=key==BattleCharsetReference.Horizon?"battle-stage/prologue-souterrain.webp":lavis||key==BattleCharsetReference.Key?"battle-stage/hall-vitraux.webp":"training/island-stage.svg";
-            roomName=key==BattleCharsetReference.Horizon?"Folie · Preuve Horizon":lavis?"Hall · Atelier du lavis":key==BattleCharsetReference.Key?"Hall · comparaison des charsets":"Île · Atelier de combat";
+            backdrop=lavis||key==BattleCharsetReference.Key?"battle-stage/prologue-souterrain.webp":"training/island-stage.svg";
+            roomName=key==BattleCharsetReference.Horizon?"Folie · Preuve Horizon":lavis?"Temple · Atelier du lavis":key==BattleCharsetReference.Key?"Temple · comparaison des charsets":"Île · Atelier de combat";
             Tex(backdrop);
         }
         session = bound ?? SideBattleSession.Start(key,collectedHerb);

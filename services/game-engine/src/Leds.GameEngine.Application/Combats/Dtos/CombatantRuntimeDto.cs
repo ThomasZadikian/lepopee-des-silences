@@ -66,7 +66,7 @@ public sealed record CombatantRuntimeDto(
             SourceDefinitionKey: combatant.SourceDefinitionKey,
             CharacterInstanceId: combatant.CharacterInstanceId,
             DisplayName: combatant.Side == CombatantSide.Player
-                ? PalaceHeroNames.Display(combatant.SourceDefinitionKey, combatant.DisplayName)
+                ? CampaignHeroNames.Display(combatant.SourceDefinitionKey, combatant.DisplayName)
                 : combatant.DisplayName,
             Side: combatant.Side.ToString(),
             Archetype: combatant.Archetype,

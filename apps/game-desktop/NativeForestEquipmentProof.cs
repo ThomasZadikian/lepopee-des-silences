@@ -48,7 +48,7 @@ internal static class NativeForestEquipmentProof
         Require(bag.ForestGearItems.Count==30&&!bag.GrantExplorerKit(["porteur","mina","thomas"]),"Duplicata du cadeau.");
         Require(bag.ForestGearItems.All(g=>NoOoluthEquipment.Find(g.DefinitionKey)!=null)&&bag.PalaceShards==0,"Cadeau non gratuit.");
         var m=bag.EffectiveStatsFor("mina");
-        Require(m.MaxVitality==90&&m.Mana==90&&m.AttackPower==Leds.Catalog.Domain.Npcs.HallStarterRoster.Create().Single(e=>e.Slug=="mina").Stats.AttackPower+3&&bag.GearBonuses("mina").Evasion==1,"Statistiques de Mina incohérentes.");
+        Require(m.MaxVitality==90&&m.Mana==90&&m.AttackPower==Leds.Catalog.Domain.Npcs.CampaignStarterRoster.Create().Single(e=>e.Slug=="mina").Stats.AttackPower+3&&bag.GearBonuses("mina").Evasion==1,"Statistiques de Mina incohérentes.");
         var sword=bag.EquippedForest("porteur",ForestSlot.MainWeapon)!;
         Require(!bag.EquipForest(sword.Id,"mina"),"Arme étrangère autorisée.");
         var ring=bag.GrantForestReward("shop-ring");

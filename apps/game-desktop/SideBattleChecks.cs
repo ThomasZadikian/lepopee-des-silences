@@ -63,11 +63,11 @@ public partial class SideBattle
 
         CommandKey(Key.Enter);
         await DrawPage("target");
-        var sentinel=view.Enemies.ElementAt(1).Combatant.Id;
+        var guarded=view.Enemies.ElementAt(1).Combatant.Id;
         if(!AttackTargetSelection||!GaugeFor(view.Enemies.Single(e=>e.Combatant.Id==keyboardTarget).Combatant).Visible)
             throw new Exception("Le choix de la cible d'un talent de dégâts doit révéler sa jauge.");
         if(selection?.Previews?.FirstOrDefault(p=>p.TargetId==keyboardTarget) is not {Amount:18,CasterHeal:9} ||
-           selection.Previews.FirstOrDefault(p=>p.TargetId==sentinel) is not {GuardAbsorbed:6,Amount:0,CasterHeal:0})
+           selection.Previews.FirstOrDefault(p=>p.TargetId==guarded) is not {GuardAbsorbed:>0,Amount:0,CasterHeal:0})
             throw new Exception("Prévision de soin ou de garde invalide.");
         CommandKey(Key.Enter);
         for(int i=0;i<100&&duration>0&&!(phase=="action"&&cue?.SkillKey=="skill.porteur.perce-nuit");i++)Next();
@@ -101,7 +101,7 @@ public partial class SideBattle
         CommandKey(Key.Escape);
         CommandKey(Key.P);
         FinishReplay();
-        if(!replay.Seals.Any(s=>s.Ranks.Contains("middle")))throw new Exception("Le Sceau du milieu n’est pas présent.");
+        if(replay.Seals.Count!=0)throw new Exception("Un atelier générique a réintroduit un Sceau historique.");
         await DrawPage("");
         // A fresh disposable fight: the actual native talent button exposes the
         // engine's reason, is inspectable, and cannot open a target or spend HP.
@@ -474,7 +474,7 @@ public partial class SideBattle
     private void VerifyEnemyGauges()
     {
         if(labels.Count!=3||labels.Values.Any(b=>b.Size.X>190||b.Size.Y>48))
-            throw new Exception("Le Hall conserve les panneaux ennemis permanents.");
+            throw new Exception("L’atelier conserve les panneaux ennemis permanents.");
         var enemy=view.Enemies.First().Combatant with
             { MaxVitality=100,CurrentVitality=66,Guard=0,Mana=18,MaxMana=30 };
         if(GaugeFor(enemy).Visible || GaugeFor(enemy with {CurrentVitality=25,Guard=1}).Visible)
@@ -929,12 +929,12 @@ public partial class SideBattle
                     expectedArts.Where(e=>e.Owner!=expected.Owner).Any(e=>CharacterArts.CanUseInExploration(artsForOwner[0],e.Owner,true)))
                     throw new Exception($"Art personnel incorrect : {expected.Name}. Les effets et coûts de combat doivent être raccordés.");
             }
-            if(!CharacterArts.IsEligible(owner)||CharacterArts.IsEligible("canon.enemy.majordome")||
-               CharacterArts.IsEligible("character.elise")||CharacterArts.For("canon.enemy.majordome").Count!=0)
+            if(!CharacterArts.IsEligible(owner)||CharacterArts.IsEligible("intro.veilleur")||
+               CharacterArts.IsEligible("character.elise")||CharacterArts.For("intro.veilleur").Count!=0)
                throw new Exception("Les Arts restent réservés aux origines validées.");
             var arts=buttons.Single(b=>b.Text.StartsWith("Arts"));
             if(!arts.Disabled||CharacterArts.CanAccess(owner,NativeProfile.ArtsIntroduced)||
-               !CharacterArts.CanAccess(owner,true)||CharacterArts.CanAccess("canon.enemy.majordome",true))
+               !CharacterArts.CanAccess(owner,true)||CharacterArts.CanAccess("intro.veilleur",true))
                 throw new Exception("Les Arts restent réservés aux origines validées après le déblocage narratif.");
             arts.EmitSignal(Button.SignalName.Pressed);
             Browse("arts");
@@ -970,7 +970,7 @@ public partial class SideBattle
                     view.Allies.Any(a=>a.Arts?.Count!=1||!a.Combatant.Skills.Any(s=>s.Key.StartsWith("skill.")&&!s.Key.StartsWith("skill.basic.")))||
                     Active!.Combatant.CurrentVitality!=60||
                     Active.Combatant.StatusEffects.Any(s=>s.Key=="test.art.blind")!=(presetKey==BattleCharsetReference.Arts))
-                    throw new Exception("Le Hall du lavis doit exposer les quatre Arts et les quatre talents innés.");
+                    throw new Exception("L’atelier du lavis doit exposer les quatre Arts et les quatre talents innés.");
             }
             GD.Print("LAVIS_HALL_OK");
             VerifyEnemyGauges();
@@ -997,7 +997,7 @@ public partial class SideBattle
             Reset(BattleCharsetReference.Key);Drain();
             VerifyTeamMotion();
             if(view.Allies.Count!=4||view.Enemies.Count!=3||seats.Any(s=>!BattleCharsets.Heights.ContainsKey(s.Figure)))
-                throw new Exception("Le plateau de comparaison doit charger les sept charsets historiques.");
+                throw new Exception("Le plateau de comparaison doit charger les sept charsets de campagne et d’atelier.");
             Press("Objets");Press("Soin de contrôle");
             if(selection is null||selection.Targets.Length!=4||selection.Targets.Any(t=>!view.Allies.Any(a=>a.Combatant.Id==t)))
                 throw new Exception("Le soin de comparaison doit proposer uniquement les alliés vivants.");

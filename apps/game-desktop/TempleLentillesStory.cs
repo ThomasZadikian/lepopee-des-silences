@@ -91,7 +91,7 @@ public partial class TempleLentilles
     }
     string LensSpeaker(string key)=>key switch
     {
-        "porteur"=>PalaceHeroNames.Display("character.player.self",NativeProfile.DisplayName),
+        "porteur"=>CampaignHeroNames.Display("character.player.self",NativeProfile.DisplayName),
         "mane"=>"Hizumi Mastore","thomas"=>"Satyr Omoncul","mina"=>"Mina Omoncul","narration"=>"",_=>"Les Arts"
     };
     void RefreshLensLine()

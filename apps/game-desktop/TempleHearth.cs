@@ -22,7 +22,7 @@ public partial class TempleScene
     Texture2D? HearthPortrait=>_hearthPortraits.GetValueOrDefault(_hearthLines[_hearthLine].Speaker);
     string HearthSpeaker(string key)=>key switch
     {
-        "porteur"=>Leds.GameEngine.Application.Runs.PalaceHeroNames.Display("character.player.self",NativeProfile.DisplayName),
+        "porteur"=>Leds.GameEngine.Application.Runs.CampaignHeroNames.Display("character.player.self",NativeProfile.DisplayName),
         "mane"=>"Hizumi Mastore","thomas"=>"Satyr Omoncul","mina"=>"Mina Omoncul",_=>""
     };
 

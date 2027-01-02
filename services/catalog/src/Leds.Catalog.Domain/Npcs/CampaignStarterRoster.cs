@@ -1,7 +1,7 @@
 namespace Leds.Catalog.Domain.Npcs;
 
-/// <summary>Base sheets for the original Hall companions, before equipment or combat modifiers.</summary>
-public static class HallStarterRoster
+/// <summary>Base sheets for campaign companions, before equipment or combat modifiers.</summary>
+public static class CampaignStarterRoster
 {
     public sealed record Entry(string Slug, string Name, string Register, CompanionKitSpec Stats);
 

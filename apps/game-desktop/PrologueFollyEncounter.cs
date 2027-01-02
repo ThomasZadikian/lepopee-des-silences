@@ -48,7 +48,7 @@ internal static class PrologueFollyEncounter
         {
             ("porteur",name,"Neutral",RunCharacterStatSnapshot.Create(inventory.MaxVitalityFor("porteur"),p.AttackPower,p.Defense,p.StartingGuard,p.Speed,p.Initiative,p.Focus,p.Mana,p.Charge,p.MagicAttack,p.MagicDefense,p.Movement))
         };
-        foreach(var entry in HallStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
+        foreach(var entry in CampaignStarterRoster.Create().OrderBy(e=>e.Slug=="mane"?2:e.Slug=="thomas"?1:0))
         {
             if(seed==MarshHunter.Key&&entry.Slug=="mane")continue;
             var c=inventory.EffectiveStatsFor(entry.Slug);

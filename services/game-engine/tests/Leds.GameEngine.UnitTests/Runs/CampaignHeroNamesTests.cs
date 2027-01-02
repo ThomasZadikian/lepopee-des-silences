@@ -2,7 +2,7 @@ using Leds.GameEngine.Application.Runs;
 
 namespace Leds.GameEngine.UnitTests.Runs;
 
-public sealed class PalaceHeroNamesTests
+public sealed class CampaignHeroNamesTests
 {
     [Theory]
     [InlineData("character.mane", "Mané", "Hizumi Mastore")]
@@ -17,7 +17,7 @@ public sealed class PalaceHeroNamesTests
     public void Resolves_story_names_without_replacing_the_players_first_name_or_other_characters(
         string key, string name, string expected)
     {
-        Assert.Equal(expected, PalaceHeroNames.Display(key, name));
-        Assert.Equal(expected, PalaceHeroNames.Display(key, expected));
+        Assert.Equal(expected, CampaignHeroNames.Display(key, name));
+        Assert.Equal(expected, CampaignHeroNames.Display(key, expected));
     }
 }

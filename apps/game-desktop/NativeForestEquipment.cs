@@ -24,7 +24,7 @@ internal sealed partial class NativePrologueInventory
     static PlayerCharacterStatBlock BaseStatsFor(string hero)
     {
         if(hero=="porteur")return Stats;
-        var c=HallStarterRoster.Create().Single(e=>e.Slug==hero).Stats;
+        var c=CampaignStarterRoster.Create().Single(e=>e.Slug==hero).Stats;
         return PlayerCharacterStatBlock.Create(c.MaxVitality,c.AttackPower,c.Defense,c.StartingGuard,c.Speed,c.Initiative,
             c.Focus,c.Mana,c.Charge,c.MagicAttack,c.MagicDefense);
     }

@@ -42,19 +42,19 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var sessionInventory=sourceInventory??NativeProfile.Inventory;
         var result = new List<Entry> {
-            new("porteur", PalaceHeroNames.Display("character.player.self", givenName), sessionInventory.EffectiveStatsFor("porteur"),
+            new("porteur", CampaignHeroNames.Display("character.player.self", givenName), sessionInventory.EffectiveStatsFor("porteur"),
                 sessionInventory.Vitality,sessionInventory.Mana),
         };
         // A prologue recruitment only reveals the reference sheet; it does not
         // grant Hall equipment, skills, rewards, or permanent companions.
         if (phase >= 2)
         {
-            var definitions = HallStarterRoster.Create().ToDictionary(entry => entry.Slug, StringComparer.Ordinal);
+            var definitions = CampaignStarterRoster.Create().ToDictionary(entry => entry.Slug, StringComparer.Ordinal);
             foreach (string key in phase >= 3 ? new[] { "mane", "thomas", "mina" } : ["mane"])
             {
                 var definition = definitions[key];
                 var s = definition.Stats;
-                result.Add(new(key, PalaceHeroNames.Display($"character.{key}", definition.Name),
+                result.Add(new(key, CampaignHeroNames.Display($"character.{key}", definition.Name),
                     sessionInventory.EffectiveStatsFor(key),sessionInventory.VitalityFor(key),sessionInventory.ManaFor(key)));
             }
         }
