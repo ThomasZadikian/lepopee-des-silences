@@ -20,12 +20,13 @@ internal static class ObservationMarker
     // size keeps the affordance legible on both overview and close cameras.
     // The projected anchor itself determines whether the marker is onscreen.
     internal static void Place(Button button,Transform2D transform,Vector2 anchor,Vector2 viewport,
-        bool available,bool completed=false,float offset=12)
+        bool available,bool completed=false,float offset=12,bool near=false)
     {
         bool onscreen=NativeUi.TryWorldMarkerBounds(transform,anchor,viewport,button.CustomMinimumSize,offset,out var bounds);
         button.Visible=available&&onscreen;
         if(button is ObservationButton loupe)loupe.SetCompleted(completed);
         if(button.Visible)button.Position=bounds.Position;
+        NativeUi.InteractionHint(button,viewport,near);
     }
 }
 

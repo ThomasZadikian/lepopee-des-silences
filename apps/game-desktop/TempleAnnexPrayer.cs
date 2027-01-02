@@ -46,7 +46,7 @@ public partial class TempleAnnex
         // A single observation loupe before and after the Arts lesson.
         // The dialogue, not the marker, explains the inscription.
         ObservationMarker.Place(prayerObservationMarker,world.Transform,prayerStand,viewport,CanExplore,
-            bag.SilentPrayerRead,offset:0);
+            bag.SilentPrayerRead,offset:0,near:PrayerNear||PrayerArtReady);
     }
     bool PrayerNear=>InteractionApproach.Reaches(foot,prayerFoot,p=>Grid.Can(p)||scenery.CanContactSurface(prayerFoot,p));
     bool PrayerArtReady=>IsPrayerRoom&&arts.ContextOwner=="thomas"&&arts.Contains(foot,prayerFoot);
@@ -211,6 +211,7 @@ public partial class TempleAnnex
         void Approach()
         {
             foot=prayerStand;Layout(0,0);
+            Check(prayerObservationMarker!.GetNodeOrNull<Control>("HorizonInteractionHint")?.Visible==true,"Indication E à portée de la statue.");
             Check(PrayerInput(new InputEventKey{Pressed=true,Keycode=Key.E}),"Interaction E indisponible.");
         }
         try
@@ -223,6 +224,7 @@ public partial class TempleAnnex
             foot=extent*new Vector2(.31f,.765f);Layout(0,0);await Capture("salle-priere-echelle");
             foot=link.Entry;Layout(0,0);
             Check(prayerObservationMarker is {Visible:true}, "Loupe au pied de la statue sans indication de solution.");
+            Check(prayerObservationMarker?.GetNodeOrNull<Control>("HorizonInteractionHint")?.Visible!=true,"Pas d’indication E hors de portée.");
             var click=world.GetGlobalTransformWithCanvas()*prayerFoot;
             Check(PrayerInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=click}),
                 "Clic sur le socle indisponible.");

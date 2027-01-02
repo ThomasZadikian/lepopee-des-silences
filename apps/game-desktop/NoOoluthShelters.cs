@@ -124,7 +124,7 @@ public partial class NoOoluth
         calendarFrame??=GD.Load<Texture2D>("res://assets/noooluth-lab/calendar/frame.webp");
         canvas.DrawTextureRect(calendarFrame,new Rect2(0,0,1440,680),false);
         var font=Veilles.Title;var gold=new Color("e8c98c");var ink=new Color("fff1d2");
-        void Caption(string label,float x,float y,float width,int size,Color color)=>canvas.DrawString(font,new Vector2(x,y),label,HorizontalAlignment.Center,width,size,color);
+        void Caption(string label,float x,float y,float width,int size,Color color)=>canvas.DrawString(font,new Vector2(x,y),label,HorizontalAlignment.Center,width,NativeTypography.FromLegacy(size),color);
         void Rule(float x1,float y,float x2)=>canvas.DrawLine(new Vector2(x1,y),new Vector2(x2,y),new Color(gold,.60f),1.5f,true);
         void Heading(string label,float x,float y,float w)
         {

@@ -4,7 +4,7 @@ using Godot;
 // as the dialogue it belongs to. No rectangular StyleBoxFlat fallback.
 internal sealed partial class NativeDialogueButton : Button
 {
-    internal int CaptionFontSize {get;set;}=17;
+    internal int CaptionFontSize {get;set;}=NativeTypography.Body;
     internal NativeDialogueButton()
     {
         ClipText=true;FocusMode=FocusModeEnum.All;MouseDefaultCursorShape=CursorShape.PointingHand;
@@ -12,7 +12,7 @@ internal sealed partial class NativeDialogueButton : Button
             AddThemeStyleboxOverride(state,new StyleBoxEmpty());
         foreach(var color in new[]{"font_color","font_hover_color","font_pressed_color","font_focus_color","font_disabled_color","font_hover_pressed_color"})
             AddThemeColorOverride(color,Colors.Transparent);
-        AddThemeFontSizeOverride("font_size",17);
+        AddThemeFontSizeOverride("font_size",NativeTypography.Body);
         MouseEntered+=QueueRedraw;MouseExited+=QueueRedraw;FocusEntered+=QueueRedraw;FocusExited+=QueueRedraw;
         ButtonDown+=QueueRedraw;ButtonUp+=QueueRedraw;
     }

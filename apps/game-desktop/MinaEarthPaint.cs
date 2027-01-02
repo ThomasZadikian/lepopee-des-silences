@@ -22,9 +22,9 @@ public partial class SideBattle
             var foot=gf.Foot+Offset(golem.Combatant.Id);
             var box=new Rect2(foot+new Vector2(-74,7),new Vector2(148,35));
             DrawRect(box,new Color("171421df"));
-            DrawRect(new Rect2(box.Position+new Vector2(8,23),new Vector2(132,5)),new Color("594239"));
-            DrawRect(new Rect2(box.Position+new Vector2(8,23),new Vector2(132*golem.Combatant.CurrentVitality/100f,5)),new Color("a6c4a0"));
-            LabelAt($"{golem.Combatant.CurrentVitality}/100 PV · {golem.Combatant.Guard} G",box.Position.X+5,box.Position.Y+17,12,ink,138,true);
+            HealthGauge.Paint(this,new Rect2(box.Position+new Vector2(8,23),new Vector2(132,5)),
+                golem.Combatant.CurrentVitality,golem.Combatant.MaxVitality);
+            LabelAt($"{golem.Combatant.CurrentVitality}/{golem.Combatant.MaxVitality} PV · {golem.Combatant.Guard} G",box.Position.X+5,box.Position.Y+17,12,ink,138,true);
             return;
         }
         if(mina==null||!frames.TryGetValue(mina.Combatant.Id,out var f))return;

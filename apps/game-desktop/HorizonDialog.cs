@@ -22,7 +22,7 @@ internal partial class HorizonDialog:Control
     {
         var s=new StyleBoxFlat{BgColor=bg,BorderColor=edge,ContentMarginLeft=pad,ContentMarginRight=pad,ContentMarginTop=pad,ContentMarginBottom=pad};s.SetBorderWidthAll(edge.A>.01f?1:0);s.SetCornerRadiusAll(4);return s;
     }
-    internal static Label Label(string text,int font=16,Color? color=null,Font? face=null,bool wrap=false)
+    internal static Label Label(string text,int font=19,Color? color=null,Font? face=null,bool wrap=false)
     {
         var l=new Label{Text=text,MouseFilter=MouseFilterEnum.Ignore,SizeFlagsHorizontal=SizeFlags.ExpandFill,
             AutowrapMode=wrap?TextServer.AutowrapMode.WordSmart:TextServer.AutowrapMode.Off};l.AddThemeFontSizeOverride("font_size",HorizonLayout.Font(font));l.AddThemeColorOverride("font_color",color??Text);if(face!=null)l.AddThemeFontOverride("font",face);return l;
@@ -30,7 +30,7 @@ internal partial class HorizonDialog:Control
     internal static Button Button(string text,Action action,bool selected=false)
     {
         var b=new Button{Text=text,SizeFlagsHorizontal=SizeFlags.ExpandFill,MouseDefaultCursorShape=CursorShape.PointingHand,CustomMinimumSize=new(0,32)};
-        b.AddThemeFontSizeOverride("font_size",HorizonLayout.Font(17));b.AddThemeColorOverride("font_color",selected?Gold:Text);
+        b.AddThemeFontSizeOverride("font_size",NativeTypography.Body);b.AddThemeColorOverride("font_color",selected?Gold:Text);
         foreach(var name in new[]{"normal","hover","pressed","focus","disabled"})b.AddThemeStyleboxOverride(name,Style(selected?new Color("62462caa"):name=="normal"?HorizonLayout.Glass:new Color("403442cc"),new Color("ac956055"),5));
         b.Pressed+=action;return b;
     }

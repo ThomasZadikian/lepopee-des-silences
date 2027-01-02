@@ -27,7 +27,7 @@ internal sealed partial class ExplorerNotebook
             };
             tab.Text=i==DiscoveriesPage&&!archive?"Archives":Chapters[i];
             tab.CustomMinimumSize=new(archive?Math.Max(70,tab.Text.Length*8+23):Math.Max(83,tab.Text.Length*10+34),55);
-            tab.AddThemeFontSizeOverride("font_size",archive?19:23);
+            tab.AddThemeFontSizeOverride("font_size",archive?NativeTypography.Body:NativeTypography.Section);
             Paint(tab,page==i);
             tab.Disabled=i==ArtsPage&&!artsUnlocked();
             tab.TooltipText=tab.Disabled?NativeProfile.ArtsLockedReason:"";
@@ -96,9 +96,10 @@ internal sealed partial class ExplorerNotebook
         void Meter(int x,string name,int n,int total,string color)
         {
             L(wearer,$"{name}   {n} / {total}",x,608,175,35,20,Ivory,true);
-            Wash(wearer,x,650,175,5,"362c3f");Wash(wearer,x,650,175f*n/Math.Max(1,total),5,color);
+            if(name=="PV")HealthGauge.Attach(wearer,new Rect2(x,650,175,5),n,total);
+            else{Wash(wearer,x,650,175,5,"362c3f");Wash(wearer,x,650,175f*n/Math.Max(1,total),5,color);}
         }
-        Meter(18,"PV",hero.Vitality,hero.Stats.MaxVitality,"98dabc");
+        Meter(18,"PV",hero.Vitality,hero.Stats.MaxVitality,HealthGauge.Ink(hero.Vitality,hero.Stats.MaxVitality).ToHtml());
         Meter(212,"PM",hero.Mana,hero.Stats.Mana,"95bff2");
     }
 }

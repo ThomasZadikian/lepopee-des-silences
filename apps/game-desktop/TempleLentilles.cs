@@ -135,11 +135,14 @@ public partial class TempleLentilles : Node2D
             if(storyNotice!=""&&arrivalClock<noticeUntil)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),storyNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),storyNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,NativeTypography.Body,NativeUi.Text);
             }
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
 
             NativeUi.DrawVeilTimer(hud,lensVeil);
+            if(PuzzleFree&&!quickArts.BlocksMovement&&connected&&(InteractionApproach.Reaches(foot,entrance,Grid)||
+                CanEnterFolie&&InteractionApproach.Reaches(foot,exit,Grid)||NativeProfile.ArtsIntroduced&&TempleAnnexLinks.Near("lentilles",foot,Grid)!=null))
+                NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickArts.TogglePalette());artsButton.Disabled=!NativeProfile.ArtsIntroduced;
@@ -351,6 +354,7 @@ public partial class TempleLentilles : Node2D
     void VerifyArtCosts()
     {
         var original=NativeProfile.Inventory;
+        var originalCycle=NativeProfile.VeilCycle;
         try
         {
             NativeProfile.Inventory=new NativePrologueInventory(55,0);
@@ -384,11 +388,11 @@ public partial class TempleLentilles : Node2D
             if(!NativePrologueInventory.Equivalent(saved,NativePrologueInventory.Restore(saved).Export()))
                 throw new InvalidOperationException("Ressources individuelles non conservées.");
             NativeProfile.Inventory=new NativePrologueInventory();NativeProfile.Inventory.IntroduceArtsFromStory();
-            var cycle=new Leds.GameEngine.Application.Runs.ExplorationVeilCycle();
-            var timer=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced,cycle:cycle);
+            NativeProfile.VeilCycle=new();
+            var timer=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
             if(!timer.Toggle())throw new InvalidOperationException("Activation du Voile impossible.");
             timer.Advance(6);
-            var nextMap=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced,cycle:cycle);
+            var nextMap=new ExplorationVeil(()=>NativeProfile.ArtsIntroduced);
             if(NativeProfile.Inventory.Mana!=85||nextMap.Active||nextMap.Toggle()||Math.Abs(nextMap.CooldownRemaining-9)>0.001)
                 throw new InvalidOperationException("Recharge commune à deux cartes, aucun coût, même au franchissement de la limite.");
             nextMap.Advance(9);
@@ -396,7 +400,7 @@ public partial class TempleLentilles : Node2D
             GD.Print("EXPLORATION_ART_MANA_OK : Voile gratuit 5 s, recharge 10 s commune, 10/10/7, soin ciblé 10 PV, reprise des ressources.");
 
         }
-        finally{NativeProfile.Inventory=original;}
+        finally{NativeProfile.Inventory=original;NativeProfile.VeilCycle=originalCycle;}
     }
     async void ExportCapture(string destination)
     {

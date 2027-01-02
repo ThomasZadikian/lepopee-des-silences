@@ -111,6 +111,11 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
         var receipt=scenarioVictoryReceipt??(stage==BattleStage.AnnexEncounter?Run.Seed:stage==BattleStage.Marsh?MarshHunter.Key:stage==BattleStage.GrottoEncounter?"grotto.salamander":"folie."+(scenarioInventory.FolieEncounters.Completed+1));
         return Experience.Preview(scenarioInventory.Experience,receipt,View);
     }
+    internal VictoryRecovery PreviewRecovery(BattleStage stage, CombatantRuntimeDto hero)
+        => View.Status!="Completed"?default:
+            (stage==BattleStage.Clearing
+                ? (NativeProfile.NewPrologue?NativeProfile.Inventory:new NativePrologueInventory())
+                : scenarioInventory)?.PreviewVictoryRecovery(hero)??default;
     private HashSet<Guid> mirroredItems = [];
     private bool inspectionComplete;
     internal void CompleteClearingInspection()

@@ -36,7 +36,7 @@ public partial class PrologueConclusion : Control
         message.AddThemeFontOverride("font",Veilles.Title);message.AddThemeFontSizeOverride("font_size",46);
         message.AddThemeColorOverride("font_color",NativeUi.Text);stack.AddChild(message);
         error=new Label{Text="La sauvegarde a échoué. Réessayez avant de quitter.",HorizontalAlignment=HorizontalAlignment.Center,Visible=false};
-        error.AddThemeFontSizeOverride("font_size",24);stack.AddChild(error);
+        error.AddThemeFontSizeOverride("font_size",NativeTypography.Body);stack.AddChild(error);
         retry=new Button{Text="Réessayer la sauvegarde",Visible=false};NativeUi.StyleButton(retry);stack.AddChild(retry);retry.Pressed+=Finish;
         if(OS.GetCmdlineUserArgs().Contains("--faille-flow-smoke"))CallDeferred(nameof(VerifyEnding));
     }

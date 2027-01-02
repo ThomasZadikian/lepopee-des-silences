@@ -16,6 +16,7 @@ internal sealed partial class HorizonLocalRadar:Control
     ImageTexture? map;
     double nextRefresh;
     int lastMinute=-1;
+    bool dockLeft;
     const int Resolution=96;
     const float RadiusWorld=440f;
     internal HorizonLocalRadar(Func<CampGrid?> grid,Func<Vector2> foot,Func<bool> show,Func<float>? elapsed=null,Func<Vector2,bool>? additionalGround=null)
@@ -28,6 +29,8 @@ internal sealed partial class HorizonLocalRadar:Control
         bool visible=show();
         if(Visible!=visible)Visible=visible;
         if(!visible)return;
+        bool left=HorizonExplorationLayout.IsLeft(this);
+        if(left!=dockLeft){dockLeft=left;QueueRedraw();}
         var grid=readGrid();if(grid==null)return;
         var foot=readFoot();nextRefresh-=delta;
         bool moved=lastFoot.DistanceSquaredTo(foot)>100;
@@ -58,7 +61,7 @@ internal sealed partial class HorizonLocalRadar:Control
     public override void _Draw()
     {
         if(map==null)return;
-        var r=HorizonExplorationLayout.MiniMap;var center=r.GetCenter();
+        var r=HorizonExplorationLayout.Dock(this,HorizonExplorationLayout.MiniMap);var center=r.GetCenter();
         DrawCircle(center,r.Size.X*.5f,new Color("111525"));
         DrawTextureRect(map,r,false);
         DrawArc(center,r.Size.X*.5f-1,0,Mathf.Tau,96,NativeUi.Gold,2,true);

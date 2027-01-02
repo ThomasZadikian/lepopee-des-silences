@@ -95,7 +95,7 @@ internal static class ExpeditionUi
         var l=new Label{Position=new(x,y),Size=new(w,h),Text=text,ClipText=true,MouseFilter=Control.MouseFilterEnum.Ignore,
             HorizontalAlignment=center?HorizontalAlignment.Center:HorizontalAlignment.Left,VerticalAlignment=VerticalAlignment.Center,
             AutowrapMode=wrap?TextServer.AutowrapMode.WordSmart:TextServer.AutowrapMode.Off,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
-        l.AddThemeFontSizeOverride("font_size",font);l.AddThemeColorOverride("font_color",ink??Ivory);
+        l.AddThemeFontSizeOverride("font_size",NativeTypography.FromLegacy(font));l.AddThemeColorOverride("font_color",ink??Ivory);
         if(font>=28)l.AddThemeFontOverride("font",Display);
         c.AddChild(l);return l;
     }
@@ -103,7 +103,7 @@ internal static class ExpeditionUi
     {
         var b=new Button{Position=new(x,y),Size=new(w,h),CustomMinimumSize=new(w,h),Text=text,ClipText=true,
             TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
-        b.AddThemeFontSizeOverride("font_size",size);
+        b.AddThemeFontSizeOverride("font_size",NativeTypography.FromLegacy(size));
         if(size>=24)b.AddThemeFontOverride("font",Display);
         if(action!=null)b.Pressed+=action;
         Paint(b,false);c.AddChild(b);return b;

@@ -372,7 +372,7 @@ public partial class MainMenu : Control
         sectionMark.AddChild(new TextureRect{Texture=new AtlasTexture{Atlas=logo,Region=new Rect2(0,0,672,147)},
             Position=new(500,0),MouseFilter=MouseFilterEnum.Ignore});
         sectionMark.AddChild(TitleMenuStyle.Label("L E   T O M E   D E S   S I L E N C E S",new Rect2(536,159,600,48),23,TitleMenuStyle.Gold));
-        subheading=TitleMenuStyle.Label("",new Rect2(493,224,686,95),61,TitleMenuStyle.Ivory);
+        subheading=TitleMenuStyle.Label("",new Rect2(493,224,686,95),33,TitleMenuStyle.Ivory);
         commandHost.AddChild(subheading);
         commandHost.Draw+=()=>{
             float y=titleIdentity.Visible?783:335;
@@ -389,7 +389,7 @@ public partial class MainMenu : Control
         AddChild(music);
         if(!OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))music.Play();
         sound=new Button{Text="♫   Noctis Memoria   ·   M",Position=new Vector2(34,872),Size=new Vector2(290,54),Flat=true,Alignment=HorizontalAlignment.Left,FocusMode=FocusModeEnum.None};
-        sound.AddThemeFontSizeOverride("font_size",18);sound.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
+        sound.AddThemeFontSizeOverride("font_size",NativeTypography.Body);sound.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
         commandHost.AddChild(sound);
         sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"♫   Musique coupée   ·   M":"♫   Noctis Memoria   ·   M";};
         var hints=TitleMenuStyle.Label("↑ ↓   Naviguer    ·    Entrée   Valider    ·    Échap   Retour",new Rect2(1110,876,525,42),NativeUi.ShortcutFontSize,NativeUi.ShortcutInk,ThemeDB.FallbackFont);
@@ -406,7 +406,7 @@ public partial class MainMenu : Control
         titleIdentity.Visible=home;
         sectionMark.Visible=subheading.Visible=!home;
         subheading.Text=heading;
-        subheading.AddThemeFontSizeOverride("font_size",heading.Length>26?40:61);
+        subheading.AddThemeFontSizeOverride("font_size",NativeTypography.Title);
         titleMaterial.SetShaderParameter("submenu",home?0f:1f);
         float width=archive?668:510;
         choices.AddThemeConstantOverride("separation",home?3:archive?7:10);
@@ -489,7 +489,7 @@ public partial class MainMenu : Control
     void Notice(string text)
     {
         var notice=new Label{Text=text,AutowrapMode=TextServer.AutowrapMode.WordSmart,CustomMinimumSize=new(choices.Size.X,44),HorizontalAlignment=HorizontalAlignment.Center};
-        notice.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);notice.AddThemeFontSizeOverride("font_size",19);choices.AddChild(notice);
+        notice.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);notice.AddThemeFontSizeOverride("font_size",NativeTypography.Body);choices.AddChild(notice);
     }
 
     void OpenLoadMenu(NativeSaveArchive archive)
@@ -497,7 +497,7 @@ public partial class MainMenu : Control
         ResetChoices("Charger une partie",Main,true);
         var caption=new Label{Text="Sélectionnez une traversée",HorizontalAlignment=HorizontalAlignment.Center};
         caption.AddThemeColorOverride("font_color",TitleMenuStyle.Gold);
-        caption.AddThemeFontSizeOverride("font_size",22);choices.AddChild(caption);
+        caption.AddThemeFontSizeOverride("font_size",NativeTypography.Section);choices.AddChild(caption);
         if(migration is NativeSaveArchive.ImportResult.Unreadable or NativeSaveArchive.ImportResult.Failed)
             Notice("L’ancienne sauvegarde n’a pas pu être importée. Son fichier a été conservé.");
         var scroll=new ScrollContainer{CustomMinimumSize=new(668,303),FollowFocus=true,HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,
@@ -622,7 +622,7 @@ public partial class MainMenu : Control
         input.AddThemeStyleboxOverride("focus",new StyleBoxEmpty());
         input.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
         input.AddThemeFontOverride("font",Veilles.Title);
-        input.AddThemeFontSizeOverride("font_size",32);
+        input.AddThemeFontSizeOverride("font_size",NativeTypography.Body);
         choices.AddChild(input);
         void Start(){
             if(busy)return;

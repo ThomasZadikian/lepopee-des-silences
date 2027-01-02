@@ -89,6 +89,9 @@ internal static class FolieBattleProof
         // Finish using ordinary player commands. Deterministic low-health enemy
         // fixtures limit test time without bypassing the combat verdict pipeline.
         foreach(var enemy in fight.Enemies)enemy.DebugSetVitals(1,0);
+        // Keep a deterministic deficit without changing the actual winning route.
+        satyr.DebugSetVitals(Math.Max(1,satyr.MaxVitality/2),0);
+        satyr.SpendMana(Math.Max(0,satyr.Mana/2));
         foreach(var ally in fight.Allies)ally.ApplyEquipmentCombatModifiers(100,0,0,criticalChanceBonusPercent:-100);
         for(int i=0;i<80&&native.View.Status=="Active";i++)
         {
@@ -101,14 +104,26 @@ internal static class FolieBattleProof
             else native.Send(new("pass",id)).GetAwaiter().GetResult();
         }
         if(native.View.Status!="Completed")throw new Exception($"Le vrai combat doit se terminer par victoire : {native.View.Status}.");
+        var recovery=native.View.Allies.Select(a=>(Hero:a.Combatant,Gain:native.PreviewRecovery(BattleStage.PrologueEncounter,a.Combatant))).ToArray();
+        if(!recovery.Any(a=>a.Gain.Health>0||a.Gain.Mana>0))throw new Exception("La victoire doit restaurer une ressource effectivement dépensée.");
         var final=tx.Finish(native.View.Status)??throw new Exception("La victoire ne peut être ignorée.");
         var resumed=NativePrologueInventory.Restore(final.Bag);
         if(final.X!=checkpoint.X||final.Y!=checkpoint.Y||final.Scene!="folie"||resumed.PriestessPending||
            resumed.FolieEncounters.Pending||resumed.FolieEncounters.Completed!=1||
-           resumed.ManaFor("thomas")!=satyr.Mana||
            resumed.Items.Any(i=>(i.Id==herb.Id||i.Id==fragment.Id)&&i.Quantity>0)||resumed.Count(key.DefinitionKey)!=1||!resumed.KnownAnalyzedEnemyKeys.Contains(stableKey)||
            !NativePrologueInventory.Equivalent(initial,live.Export()))
             throw new Exception("La victoire doit sauvegarder l’origine, ressources, objet consommé, analyse et réarmement.");
+        foreach(var (finalHero,gain) in recovery)
+        {
+            string ownerKey=Leds.GameEngine.Application.Runs.CharacterArts.CanonicalOwner(finalHero.SourceDefinitionKey) switch
+            {
+                "character.player.self"=>"porteur","character.mina"=>"mina","character.thomas"=>"thomas","character.mane"=>"mane",_=>""
+            };
+            if(ownerKey==""||resumed.VitalityFor(ownerKey)!=Math.Clamp(finalHero.CurrentVitality+gain.Health,0,resumed.MaxVitalityFor(ownerKey))||
+                resumed.ManaFor(ownerKey)!=Math.Clamp(finalHero.Mana+gain.Mana,0,resumed.MaxManaFor(ownerKey)))
+                throw new Exception("Le bilan de récupération doit correspondre aux ressources sauvegardées.");
+        }
+        Godot.GD.Print("VICTORY_RECOVERY_OK : récupération PV/PM plafonnée, réception unique et ressources du checkpoint.");
         NativePrologueTravel.VerifyCheckpoint(final);
         try{tx.Finish("Completed");throw new Exception("Deuxième validation de victoire.");}
         catch(InvalidOperationException){}

@@ -51,6 +51,16 @@ internal sealed partial class NativePrologueInventory
     internal IReadOnlyList<ExperienceGain> CommitExperience(SideBattleSession session,string receipt)
     {
         LastGains=session.Experience.Commit(Experience,receipt,session.View);
+        // The same unique victory receipt guards XP and resource recovery.
+        // Both belong to the private transaction's exported snapshot.
+        if(LastGains.Count>0)
+            foreach(var ally in session.View.Allies)
+            {
+                var c=ally.Combatant;
+                if(Resource(CombatOwner(c.SourceDefinitionKey)) is not {} member)continue;
+                var gain=PreviewVictoryRecovery(c);
+                member.SyncFromCombat(c.CurrentVitality+gain.Health,0,c.Mana+gain.Mana,0);
+            }
         if(Godot.OS.GetCmdlineUserArgs().Any(a=>a.EndsWith("-smoke",StringComparison.Ordinal)))
         {
             if(LastGains.Count!=session.View.Allies.Count||LastGains.Any(g=>g.Amount<=0))
@@ -199,15 +209,22 @@ internal sealed partial class NativePrologueInventory
         if(ArtsIntroduced&&!string.IsNullOrWhiteSpace(key)&&key.Length<=180)analyzedEnemies.Add(key);
     }
     internal void SyncPorteurAfterTutorial(int hp,int mp)=>player.SyncFromCombat(hp,0,mp,0);
+    static string CombatOwner(string key)=>CharacterArts.CanonicalOwner(key) switch
+    {
+        "character.player.self"=>"porteur","character.mina"=>"mina","character.thomas"=>"thomas","character.mane"=>"mane",_=>""
+    };
+    internal VictoryRecovery PreviewVictoryRecovery(Leds.GameEngine.Application.Combats.Dtos.CombatantRuntimeDto c)
+    {
+        var member=Resource(CombatOwner(c.SourceDefinitionKey));
+        return member==null?default:VictoryRecovery.Calculate(c.CurrentVitality,member.MaxVitality,c.Mana,member.MaxMana);
+    }
+
     internal void SyncCombatResources(TacticalCombat battle,bool allowBeforeArts=false)
     {
         if(!ArtsIntroduced&&!allowBeforeArts)return;
         foreach(var ally in battle.Allies)
         {
-            var key=CharacterArts.CanonicalOwner(ally.SourceDefinitionKey) switch
-            {
-                "character.player.self"=>"porteur","character.mina"=>"mina","character.thomas"=>"thomas","character.mane"=>"mane",_=>""
-            };
+            var key=CombatOwner(ally.SourceDefinitionKey);
             Resource(key)?.SyncFromCombat(ally.CurrentVitality,0,ally.Mana,0);
         }
     }

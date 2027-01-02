@@ -124,12 +124,14 @@ public partial class TempleGrotto : Node2D
             if(checkFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!StoryBusy&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,NativeTypography.Body,NativeUi.Text);
             }
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,connected?"Grotte souterraine":"Grotte · Aperçu");
 
             NativeUi.DrawVeilTimer(hud,veil);
+            if(!arts.BlocksMovement&&connected&&inventory.Grotto.DoorUnlocked&&InteractionApproach.Reaches(foot,scenery.DoorApproach,scenery.Grid))
+                NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());

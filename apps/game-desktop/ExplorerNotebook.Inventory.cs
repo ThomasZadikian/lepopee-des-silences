@@ -42,7 +42,7 @@ internal sealed partial class ExplorerNotebook
         L(content,"Inventaire",72,133,362,65,46);
         L(content,"Éclats du Palais : "+inventory().PalaceShards,75,810,463,41,20,Brass);
         bagSearch=new LineEdit{Text=query,Position=new(468,150),Size=new(268,47),PlaceholderText="Rechercher…   Ctrl + F",ClearButtonEnabled=true};
-        bagSearch.AddThemeFontSizeOverride("font_size",19);
+        bagSearch.AddThemeFontSizeOverride("font_size",NativeTypography.Body);
         content.AddChild(bagSearch);
         bagSearch.TextChanged+=s=>{query=s;Populate();};
         var sort=B(content,"Tri · "+Orders[order],749,150,210,47,null,19);

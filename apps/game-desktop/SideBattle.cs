@@ -176,7 +176,6 @@ public partial class SideBattle : Control
     private void Reset(string key)
     {
         ResetStatusWindow();
-        pendingProfile=null;
         preset = key;
         if(!IsClearing&&bound==null)
         {
@@ -190,7 +189,7 @@ public partial class SideBattle : Control
             throw new InvalidOperationException("L’herbe réellement récoltée n’a pas été transférée au combat.");
         collectedHerb=null;ResetTutorial();
         finished=false;movement=null;flurryStrike=0;pendingOrder=null;ResetScriptedReplay();
-        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();portraitTargets.Clear();
+        queue.Clear(); journal.Clear(); life.Clear();hitAt.Clear();portraitTargets.Clear();ResetImpactFeedback();
         cue = null; panel = hint = ""; selection = null; page = 0; horizonReturn=null; horizonTab="Essentiel";
         Sync();
         CampaignMusic.From(this)?.BeginBattle(this,view.Status,battleTheme);
@@ -285,16 +284,6 @@ public partial class SideBattle : Control
             BeginTurn();
             return;
         }
-        if(pendingProfile is {} scanned)
-        {
-            pendingProfile=null;
-            if(!Ended && !automatic && TutorialAction==null &&
-                view.Enemies.Any(u=>u.Combatant.Id==scanned && u.CanInspect && u.Combatant.CurrentVitality>0))
-            {
-                inspecting=scanned;
-                panel="analysis";
-            }
-        }
         Phase(Ended ? "verdict" : "ready", 0);
     }
     private void ReplayQuietSnapshots()
@@ -320,7 +309,9 @@ public partial class SideBattle : Control
         else flurryStrike=0;
         paint.Prepare(cue,Tex,beat);
         var timing=BattleMotionTiming.For(cue,reduced);
-        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,(beat is "first" or "middle" && flurryStrike>0)||(cue.SkillKey==MinaWindTalents.Whirlwind&&cue.StrikeNumber<cue.StrikeTotal));
+        queue.TryPeek(out var followingFeedback);
+        var visibleFeedback=PrepareCueFeedback(cue,followingFeedback);
+        var presentation=BattleMotionTiming.Present(cue,paint.Duration(timing.Contact),reduced,feedbackComboContinues,visibleFeedback);
         Phase("action",presentation.Total);
         motionDuration=presentation.Motion;
         contactAt=presentation.Contact;
@@ -331,7 +322,8 @@ public partial class SideBattle : Control
         recoveryTime=presentation.Rest;
         approach=null;
         approach=PlanApproach(cue);
-        LayoutImpactReadouts(cue);
+        CaptureFeedbackAnchors(cue);
+        LayoutImpactReadouts(visibleFeedback);
         PlanCamera();
         if(cue.SkillKey==PorteurInnate.Key||cue.SkillKey==PrologueEnemySkills.FlameBreath)
             ExplorationSoundscape.Cue(this,"flame",null,-13);
@@ -348,15 +340,22 @@ public partial class SideBattle : Control
         // real reading window even if the animation clock has already advanced.
         if(impactHold>0&&elapsed>=contactAt)
         {
-            feedbackUntil=Math.Max(feedbackUntil,Math.Max(motionDuration,elapsed+impactHold)+feedbackFade);
+            feedbackUntil=Math.Max(feedbackUntil,FeedbackStart+impactHold+feedbackFade);
             duration=feedbackUntil+recoveryTime;
         }
         if(IsClearing && air!=null && cue.TargetId is Guid victim && frames.TryGetValue(victim,out var targetFrame)
             && frames.TryGetValue(cue.ActorId,out var sourceFrame) && cue.Impacts.Any(i=>i.VitalityDelta>0&&!i.Missed&&!i.Dodged))
             air.KickUp(targetFrame.Foot,sourceFrame.Foot-targetFrame.Foot);
+        // Preserve the actual last screen/world anchor before the lethal hit
+        // changes projection. Death is still effective at engine contact.
+        CaptureFeedbackAnchors(cue);
         foreach(var impact in cue.Impacts)
+        {
             if(!impact.Missed&&!impact.Dodged&&(impact.VitalityDelta>0||impact.GuardAbsorbed>0))
                 hitAt[impact.CombatantId]=visualClock;
+            if(impact.Defeated&&seats.Any(s=>s.Id==impact.CombatantId&&!s.Ally))
+                delayedEnemyDeaths.Add(impact.CombatantId);
+        }
         replay.Contact(cue);roster=replay.Units.ToArray();
         RefreshParty();
         var action = ActionName(cue);
@@ -398,12 +397,8 @@ public partial class SideBattle : Control
             else result=await session.Send(order);
             pendingOrder=null;
             if (!IsInsideTree()) return;
-            var analysis=result.Events.FirstOrDefault(e=>e.SkillKey==CombatArts.AnalyseSkill&&e.ActorId==order.Actor);
-            pendingProfile=analysis==null?null:result.Combat.Enemies
-                .Where(e=>e.CanInspect&&e.Combatant.CurrentVitality>0&&
-                    (analysis.ThreatenedTargetIds?.Contains(e.Combatant.Id)??e.Combatant.Id==analysis.TargetId))
-                .OrderByDescending(e=>e.Combatant.EnemyTalents?.Talents.Count??0)
-                .Select(e=>(Guid?)e.Combatant.Id).FirstOrDefault();
+            // Analyse only reveals knowledge. Never interrupt the action flow
+            // by opening a dossier: the player explicitly chooses when to read it.
             Enqueue(result.Events);
             if (result.Events.Count == 0) journal.Add($"{Active?.Combatant.DisplayName} · Fin du tour");
             panel = hint = ""; selection = null; page = 0; Next();
@@ -459,7 +454,7 @@ public partial class SideBattle : Control
                 }
             }
             else if(TutorialAction==ClearingEncounter.InspectAction)
-                OpenTutorialProfile(view.Enemies.Single().Combatant.Id);
+                return; // Even here the player must explicitly open the dossier.
             else if(TutorialAction=="move")
             {
                 if(panel!="move"){Browse("move");autoWait=1.6f;}

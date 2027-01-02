@@ -290,7 +290,8 @@ public partial class ClearingIntro
         if(freePause?.Visible==true)return;
         NativeUi.DrawExplorationTitle(canvas,"La Clairière");
         NativeUi.DrawVeilTimer(canvas,freeVeil);
-        if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,"Camp des fouilles  ›");
+        if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,
+            (InteractionApproach.Reaches(heroFoot,CampExitPoint,navigation)?GameControls.Label(GameControls.Use)+" · ":"")+"Camp des fouilles  ›");
     }
 
     ExplorationPassageSequence.Walk ClearingLeg(Vector2 from,Vector2 to)=>new(world,hero,navigation,from,to,

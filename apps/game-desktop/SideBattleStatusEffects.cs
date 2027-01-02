@@ -272,36 +272,23 @@ public partial class SideBattle
     private sealed record StatusHit(Guid Fighter,string? Key,Rect2 Bounds);
     private readonly List<StatusHit> statusHits=[];
     private static CombatantStatusEffectDto[] VisibleStatuses(CombatantRuntimeDto c) => c.StatusEffects.Where(BattleStatusPaint.IsVisible).ToArray();
-    private Guid statusFighter;
-    private string? statusKey;
-    private int statusPage;
-    private bool StatusOpen=>statusFighter!=Guid.Empty;
-    private CombatantRuntimeDto? StatusOwner=>roster.FirstOrDefault(u=>u.Combatant.Id==statusFighter)?.Combatant;
+    private string? statusRevealKey;
+    // A badge is just an entry point into the common combat dossier.
+    private bool StatusOpen=>HorizonModalOpen&&(panel is "analysis" or "inspect")&&horizonTab=="États";
     private bool StatusAvailable=>phase=="ready"&&!busy&&!Ended&&!TutorialModal&&!HorizonModalOpen&&
         panel is not ("journal" or "meter" or "menu" or "reward" or "analysis" or "enemy-atlas" or "inspect" or "move");
 
-    private void ResetStatusWindow(){statusFighter=Guid.Empty;statusKey=null;statusPage=0;statusHits.Clear();}
+    private void ResetStatusWindow(){statusRevealKey=null;statusHits.Clear();}
     private void OpenStatus(StatusHit hit)
     {
         if(!StatusAvailable)return;
         var owner=roster.FirstOrDefault(u=>u.Combatant.Id==hit.Fighter)?.Combatant;
-        if(owner==null)return;
-        var effects=VisibleStatuses(owner);
-        if(effects.Length==0)return;
-        var selected=effects.FirstOrDefault(e=>e.Key==hit.Key)??effects[0];
-        statusFighter=owner.Id;statusKey=selected.Key;
-        statusPage=Array.IndexOf(effects,selected)/6;
-        Controls();QueueRedraw();
+        if(owner==null||VisibleStatuses(owner).Length==0)return;
+        statusRevealKey=hit.Key;inspecting=owner.Id;
+        Browse("inspect","États");QueueRedraw();
     }
-    private void CloseStatus(){ResetStatusWindow();Controls();QueueRedraw();}
     private bool StatusInput(InputEvent e)
     {
-        if(StatusOpen)
-        {
-            if(e is InputEventKey{Pressed:true,Keycode:Key.Escape}||
-                e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Right})CloseStatus();
-            return true;
-        }
         if(!StatusAvailable||e is not InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)return false;
         var point=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
         var hit=statusHits.LastOrDefault(h=>h.Bounds.HasPoint(point));
@@ -398,25 +385,6 @@ public partial class SideBattle
             at+=wanted+3;
         }
     }
-    private bool StatusControls()
-    {
-        if(!StatusOpen)return false;
-        var owner=StatusOwner;
-        var effects=owner==null?[]:VisibleStatuses(owner);
-        if(effects.Length==0){ResetStatusWindow();return false;}
-        int pages=(effects.Length+5)/6;
-        statusPage=Math.Clamp(statusPage,0,pages-1);
-        for(int i=0;i<Math.Min(6,effects.Length-statusPage*6);i++)
-        {
-            var effect=effects[statusPage*6+i];
-            var b=Btn(StatusCaption(effect),()=>{statusKey=effect.Key;Controls();QueueRedraw();},313,285+i*55,337);
-            if(effect.Key==statusKey)b.AddThemeColorOverride("font_color",gold);
-        }
-        if(statusPage>0)Btn("‹",()=>{statusPage--;Controls();QueueRedraw();},315,620,74);
-        if(statusPage+1<pages)Btn("›",()=>{statusPage++;Controls();QueueRedraw();},575,620,74);
-        Btn("Fermer · Échap",CloseStatus,1099,690,247);
-        return true;
-    }
     private static string StatusDuration(CombatantStatusEffectDto e)
     {
         if(e.IsPermanent)return "Sans durée fixe";
@@ -458,21 +426,5 @@ public partial class SideBattle
         if(e.Sources is {Count:>0})
             lines.Add("Origine : "+string.Join(" · ",e.Sources.Select(s=>string.Join(" – ",new[]{s.ActionName,s.CasterName}.Where(x=>!string.IsNullOrWhiteSpace(x))))));
         return lines.ToArray();
-    }
-    private void DrawStatusWindow()
-    {
-        if(StatusOwner is not {} owner)return;
-        var effects=VisibleStatuses(owner);
-        if(effects.Length==0)return;
-        var selected=effects.FirstOrDefault(e=>e.Key==statusKey)??effects[0];
-        DrawRect(new Rect2(Vector2.Zero,Canvas),new Color("090711b8"));
-        Box(285,194,1102,566,new Color("181528fb"));
-        LabelAt("ÉTATS  ·  "+owner.DisplayName,315,249,31,gold,1035,false,true);
-        DrawLine(new Vector2(680,270),new Vector2(680,670),edge,1);
-        LabelAt(selected.DisplayName,711,308,32,StatusInk(selected),624,false,true);
-        LabelAt($"{StatusDuration(selected)}  ·  {selected.Stacks} cumul{(selected.Stacks>1?"s":"")}",711,344,18,muted,621);
-        var lines=StatusDescription(selected);
-        DrawMultilineString(ThemeDB.FallbackFont,new Vector2(711,384),string.Join("\n",lines),
-            HorizontalAlignment.Left,631,19,12,ink);
     }
 }

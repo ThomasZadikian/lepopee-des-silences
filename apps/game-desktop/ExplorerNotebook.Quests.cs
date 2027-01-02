@@ -18,7 +18,8 @@ internal sealed partial class ExplorerNotebook
         readQuests=read;questHudVisible=visible;questMap=map;questChanged=changed;
         var parent=launcher.GetParent();
         questHud=new QuestRegisterHud(read,()=>inventory().Quests,()=>NotificationsAllowed,
-            OpenQuests,QuestChanged,tutorialPulse,tutorialNotice);
+            OpenQuests,QuestChanged,tutorialPulse,tutorialNotice,
+            ()=>xpFoot!=null&&xpToCanvas!=null?xpToCanvas(xpFoot()):null);
         parent.AddChild(questHud);
     }
     internal bool QuestHudContains(Vector2 point)=>questHud?.IsVisibleInTree()==true&&questHud.GetGlobalRect().HasPoint(point);
@@ -131,6 +132,7 @@ internal sealed partial class QuestRegisterHud : Control
     readonly Action open,changed;
     readonly Func<float?>? tutorialPulse;
     readonly Func<string?>? tutorialNotice;
+    readonly Func<Vector2?>? projectedFoot;
     bool preview;
     float highlight;
     string? previewNotice;
@@ -143,9 +145,9 @@ internal sealed partial class QuestRegisterHud : Control
     const int MaxVisibleRows=4, CardHeight=55, CardGap=4, HeaderHeight=37;
     const float HudWidth=212,NoticeWidth=340;
 
-    internal QuestRegisterHud(Func<IReadOnlyList<QuestEntry>> read,Func<QuestTracking> tracking,Func<bool> show,Action open,Action changed,Func<float?>? tutorialPulse=null,Func<string?>? tutorialNotice=null)
+    internal QuestRegisterHud(Func<IReadOnlyList<QuestEntry>> read,Func<QuestTracking> tracking,Func<bool> show,Action open,Action changed,Func<float?>? tutorialPulse=null,Func<string?>? tutorialNotice=null,Func<Vector2?>? projectedFoot=null)
     {
-        this.read=read;this.tracking=tracking;this.show=show;this.open=open;this.changed=changed;this.tutorialPulse=tutorialPulse;this.tutorialNotice=tutorialNotice;
+        this.read=read;this.tracking=tracking;this.show=show;this.open=open;this.changed=changed;this.tutorialPulse=tutorialPulse;this.tutorialNotice=tutorialNotice;this.projectedFoot=projectedFoot;
         Name="RegistreRPG";MouseFilter=MouseFilterEnum.Stop;ZIndex=20;Hide();
     }
     public override void _Process(double delta)
@@ -157,6 +159,9 @@ internal sealed partial class QuestRegisterHud : Control
         previewNotice=preview?tutorialNotice?.Invoke():null;
         bool visible=interactive||preview;
         if(visible)Show();else Hide();
+        if(interactive&&projectedFoot?.Invoke() is {} foot)HorizonExplorationLayout.Follow(this,foot,Size.Y);
+        var anchored=HorizonExplorationLayout.Dock(this,HorizonExplorationLayout.Quest).Position;
+        if(Position!=anchored){Position=anchored;QueueRedraw();}
         if(preview){highlight=pulse.GetValueOrDefault();QueueRedraw();}
         else if(wasPreview)QueueRedraw();
         MouseFilter=preview?MouseFilterEnum.Ignore:MouseFilterEnum.Stop;
@@ -186,7 +191,7 @@ internal sealed partial class QuestRegisterHud : Control
         bool collapsed=state.Collapsed&&!preview;
         int cardStack(int count)=>count==0?0:count*CardHeight+(count-1)*CardGap;
         Size=new(HudWidth,collapsed?HeaderHeight:HeaderHeight+(rows>0?5+cardStack(rows):0));
-        Position=HorizonExplorationLayout.Quest.Position;
+        Position=HorizonExplorationLayout.Dock(this,HorizonExplorationLayout.Quest).Position;
         QueueRedraw();
         Button Btn(string label,Vector2 at,Vector2 size,Action action,int fs=17,Control? parent=null)
         {
@@ -378,11 +383,12 @@ internal static class QuestUi
     // Same geometry as an observation loupe: screen-space size, no false
     // marker for an off-screen anchor. Scene owns the contextual availability.
     internal static void PlaceMarker(Control marker,Transform2D transform,Vector2 anchor,Vector2 viewport,
-        bool available,float offset=12)
+        bool available,float offset=12,bool near=false)
     {
         bool onscreen=NativeUi.TryWorldMarkerBounds(transform,anchor,viewport,MarkerSize,offset,out var bounds);
         marker.Visible=available&&onscreen;
         if(marker.Visible)marker.Position=bounds.Position;
+        NativeUi.InteractionHint(marker,viewport,near);
     }
     internal static void Frame(CanvasItem canvas,Rect2 box)
     {

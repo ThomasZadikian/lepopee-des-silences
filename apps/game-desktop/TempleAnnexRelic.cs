@@ -61,7 +61,7 @@ public partial class TempleAnnex
         relicContact.Visible=available;
         relicSprite.Visible=available;
         QuestUi.PlaceMarker(relicMarker,world.Transform,relicFoot,GetViewportRect().Size,
-            available&&CanExplore,offset:2);
+            available&&CanExplore,offset:2,near:InteractionApproach.Reaches(foot,relicFoot,Grid));
     }
     bool RelicInput(InputEvent e)
     {

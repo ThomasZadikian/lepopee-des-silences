@@ -6,7 +6,7 @@ using Leds.GameEngine.Domain.Combats.Tactical;
 public partial class SideBattle
 {
     private static readonly Color GaugeShadow = new("100c19ed"), LifeTrack = new("492e3b"),
-        ManaTrack = new("29334e"), ManaInk = new("99ceff"), CriticalInk = new("ff785e");
+        ManaTrack = new("29334e"), ManaInk = new("99ceff");
     private Guid gaugeFocus;
 
     // One rule shared by battlefield plaques, timeline arcs and exact detail.
@@ -51,7 +51,7 @@ public partial class SideBattle
             Stroke(1,track,width);
             Stroke(amount,fill,width);
         }
-        Arc(radius,4.5f,LifeTrack,g.Critical?CriticalInk:red,g.Life);
+        Arc(radius,4.5f,LifeTrack,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),g.Life);
         if(g.ManaVisible)Arc(radius+5,2.5f,ManaTrack,ManaInk,g.Mana);
     }
 
@@ -83,7 +83,7 @@ public partial class SideBattle
             if(!g.Visible)continue;
             const float w=114, h=7;
             var at=new Vector2(center.X,box.End.Y-(g.ManaVisible?12:5));
-            GaugeStroke(at,w,h,g.Life,LifeTrack,g.Critical?CriticalInk:red);
+            GaugeStroke(at,w,h,g.Life,LifeTrack,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality));
             if(g.ManaVisible)
                 GaugeStroke(at+new Vector2(0,9),w,3,g.Mana,ManaTrack,ManaInk);
             if(c.Guard>0)
@@ -93,7 +93,7 @@ public partial class SideBattle
                 var right=left+new Vector2(Math.Max(3,w*guard),0);
                 DrawLine(left,right,GaugeShadow,4);DrawLine(left,right,gold,2);
             }
-            if(g.Critical)LabelAt("◆",at.X+w/2+1,at.Y+4,11,CriticalInk,16,true);
+            if(g.Critical)LabelAt("◆",at.X+w/2+1,at.Y+4,11,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),16,true);
             float baseline=at.Y-(c.Guard>0?16:12);
             if(compare)
             {
@@ -115,7 +115,7 @@ public partial class SideBattle
         int count=1+(c.MaxMana>0?1:0)+(c.Guard>0?1:0);
         float x=836-count*70;
         Veilles.Panel(this,new Rect2(x-16,128,count*140+32,VisibleStatuses(c).Length>0?56:33),new Color("120e20c8"),new Color("d2a86460"));
-        LabelAt($"{c.CurrentVitality} / {c.MaxVitality} PV",x,151,17,red,140,true);
+        LabelAt($"{c.CurrentVitality} / {c.MaxVitality} PV",x,151,17,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),140,true);
         if(c.MaxMana>0)LabelAt($"{c.Mana} / {c.MaxMana} PM",x+140,151,16,ManaInk,140,true);
         if(c.Guard>0)LabelAt($"Garde {c.Guard}",x+(count-1)*140,151,16,gold,140,true);
         if(VisibleStatuses(c).Length>0)

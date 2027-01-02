@@ -12,9 +12,9 @@ internal static class ArtInteractionMarker
     }
 
     internal static void Place(Button marker,Transform2D transform,Vector2 anchor,
-        Vector2 viewport,bool available,string symbol="✧",float offset=12)
+        Vector2 viewport,bool available,string symbol="✧",float offset=12,bool near=false)
     {
         if(marker.Text!=symbol)marker.Text=symbol;
-        QuestUi.PlaceMarker(marker,transform,anchor,viewport,available,offset);
+        QuestUi.PlaceMarker(marker,transform,anchor,viewport,available,offset,near);
     }
 }

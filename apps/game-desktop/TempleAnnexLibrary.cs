@@ -56,11 +56,11 @@ public partial class TempleAnnex
         var next=NextLibraryBook;
         for(int i=0;i<libraryRereadMarkers.Length;i++)
             ObservationMarker.Place(libraryRereadMarkers[i],world.Transform,libraryBooks[i].Foot,GetViewportRect().Size,
-                CanExplore&&!arts.IsOpen&&i<LibraryBag.LibraryBooksRead,true,offset:0);
+                CanExplore&&!arts.IsOpen&&i<LibraryBag.LibraryBooksRead,true,offset:0,near:LibraryNear(i+1)||LibraryArtReady(i+1));
         libraryMarker.Visible=next<=CampaignQuestGoals.Library.Target&&CanExplore&&!arts.IsOpen;
         if(!libraryMarker.Visible)return;
         libraryMarker.Text=QuestUi.ObjectiveSymbol(LibraryBag.LibraryBooksRead>=0);
-        QuestUi.PlaceMarker(libraryMarker,world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,true,offset:32);
+        QuestUi.PlaceMarker(libraryMarker,world.Transform,libraryBooks[next-1].Foot,GetViewportRect().Size,true,offset:32,near:LibraryNear(next)||LibraryArtReady(next));
     }
     bool LibraryInput(InputEvent e)
     {

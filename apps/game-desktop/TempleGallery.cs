@@ -138,6 +138,7 @@ public partial class TempleGallery : Node2D
             NativeUi.DrawExplorationTitle(hud,"Galerie du temple");
 
             NativeUi.DrawVeilTimer(hud,galleryVeil);
+            if(!quickGalleryArts.BlocksMovement&&connected&&TempleAnnexLinks.Near("gallery",foot,Grid)!=null)NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickGalleryArts.TogglePalette());
@@ -150,8 +151,8 @@ public partial class TempleGallery : Node2D
         notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez la galerie et rejoignez l’escalier du sous-sol.",NativeProfile.Inventory,"Galerie"),()=>!dialog.Visible&&!transitioning&&quickGalleryArts?.BlocksMovement!=true);
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
-        returnBubble=NativeUi.ExplorationButton("Vestibule du temple  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
-        stairsBubble=NativeUi.ExplorationButton("Escalier descendant  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
+        returnBubble=NativeUi.ExplorationButton(GameControls.Label(GameControls.Use)+" · Vestibule du temple  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
+        stairsBubble=NativeUi.ExplorationButton(GameControls.Label(GameControls.Use)+" · Escalier descendant  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
         hud.AddChild(returnBubble);hud.AddChild(stairsBubble);
         BuildPaintingUi();
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();

@@ -161,6 +161,7 @@ public partial class NoOoluth
         void Line(string text,Rect2 box,int fontSize,Color color,bool title=false)
         {
             var font=title?Veilles.Title:ThemeDB.FallbackFont;
+            fontSize=NativeTypography.FromLegacy(fontSize);
             c.DrawString(font,box.Position+new Vector2(0,(box.Size.Y+font.GetAscent(fontSize)-font.GetDescent(fontSize))*.5f),
                 text,HorizontalAlignment.Center,box.Size.X,fontSize,color);
         }

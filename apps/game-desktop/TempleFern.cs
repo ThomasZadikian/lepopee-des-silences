@@ -110,10 +110,12 @@ public partial class TempleFern : Node2D
             NativeUi.DrawExplorationTitle(hud,"Faille des fougères");
 
             NativeUi.DrawVeilTimer(hud,veil);
+            if(!arts.BlocksMovement&&(CorridorAvailable&&(TempleAnnexLinks.Near("faille",foot,scenery.Grid)!=null||InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid))||
+                !scenery.EntranceBlocked&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)))NativeUi.DrawInteractionHint(hud,hud.Size);
             if(clock<noticeEnd)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),findNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),findNotice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,NativeTypography.Body,NativeUi.Text);
             }
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
@@ -501,7 +503,7 @@ public partial class TempleFern : Node2D
         {
             var bubble=observationBubbles[i];var spot=ObservationSpots[i];
             ObservationMarker.Place(bubble,world.Transform,spot.Anchor,viewport,ObservationsAvailable,
-                i==0?inventory.FernRuneObserved:inventory.FernPlantObserved);
+                i==0?inventory.FernRuneObserved:inventory.FernPlantObserved,near:InteractionApproach.Reaches(foot,spot.Stand,scenery.Grid));
         }
     }
     void GoObservation(FernObservation observation)

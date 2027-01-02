@@ -60,7 +60,8 @@ internal sealed partial class ExplorerNotebook
         ExperienceInk.Star(c,new(29,32),9,Gold);
         void DrawText(string text,Font font,int x,int y,int width,int size,Color color,bool right=false)
         {
-            while(size>14&&font.GetStringSize(text,fontSize:size).X>width)size--;
+            size=NativeTypography.FromLegacy(size);
+            while(size>NativeTypography.Shortcut&&font.GetStringSize(text,fontSize:size).X>width)size=size>NativeTypography.Compact?NativeTypography.Compact:NativeTypography.Shortcut;
             c.DrawString(font,new(x,y),text,right?HorizontalAlignment.Right:HorizontalAlignment.Left,width,size,color);
         }
         DrawText(observed.Title,headings,57,41,330,28,Light);
@@ -101,7 +102,7 @@ internal sealed partial class ExplorerNotebook
         c.DrawLine(bar,bar+new Vector2(width,0),new Color(Gold,.8f),1,true);
         var value=observed.Percent is decimal percent?$"+{ObservationMarker.FormatPercent(percent)} % XP":$"+{gain.Amount} XP";
         if(observed.Gains.Count>1)value+=" · Groupe";
-        c.DrawString(ThemeDB.FallbackFont,bar+new Vector2(0,-7),value,HorizontalAlignment.Center,width,15,Light);
+        c.DrawString(ThemeDB.FallbackFont,bar+new Vector2(0,-7),value,HorizontalAlignment.Center,width,NativeTypography.Compact,Light);
         if(!reduced)
         {
             for(int i=0;i<7;i++)
@@ -114,6 +115,6 @@ internal sealed partial class ExplorerNotebook
         }
         if(pointOwner!=null&&phase>.95f)
             c.DrawStringOutline(ThemeDB.FallbackFont,bar+new Vector2(0,31),"✦ Point de talent",HorizontalAlignment.Center,width,15,3,new Color("171421"));
-        if(pointOwner!=null&&phase>.95f)c.DrawString(ThemeDB.FallbackFont,bar+new Vector2(0,31),"✦ Point de talent",HorizontalAlignment.Center,width,15,Light);
+        if(pointOwner!=null&&phase>.95f)c.DrawString(ThemeDB.FallbackFont,bar+new Vector2(0,31),"✦ Point de talent",HorizontalAlignment.Center,width,NativeTypography.Compact,Light);
     }
 }

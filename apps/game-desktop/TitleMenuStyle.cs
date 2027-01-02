@@ -9,7 +9,7 @@ internal static class TitleMenuStyle
         var label=new Label{Text=caption,Position=box.Position,Size=box.Size,MouseFilter=Control.MouseFilterEnum.Ignore,
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         label.AddThemeFontOverride("font",font??Veilles.Title);
-        label.AddThemeFontSizeOverride("font_size",size);
+        label.AddThemeFontSizeOverride("font_size",NativeTypography.FromLegacy(size));
         label.AddThemeColorOverride("font_color",color);
         label.AddThemeColorOverride("font_outline_color",new Color("080b2090"));
         label.AddThemeConstantOverride("outline_size",3);
@@ -38,7 +38,7 @@ internal static class TitleMenuStyle
         var button=new Button{Text=caption,Alignment=HorizontalAlignment.Center,Disabled=!enabled,
             CustomMinimumSize=new(0,56),MouseDefaultCursorShape=enabled?Control.CursorShape.PointingHand:Control.CursorShape.Arrow};
         button.AddThemeFontOverride("font",Veilles.Title);
-        button.AddThemeFontSizeOverride("font_size",fontSize);
+        button.AddThemeFontSizeOverride("font_size",NativeTypography.FromLegacy(fontSize));
         button.AddThemeColorOverride("font_color",Ivory);
         button.AddThemeColorOverride("font_disabled_color",Muted);
         button.AddThemeColorOverride("font_focus_color",Gold);

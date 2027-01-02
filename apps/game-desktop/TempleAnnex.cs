@@ -111,6 +111,7 @@ public partial class TempleAnnex : Node2D
             NativeUi.DrawExplorationTitle(hud,link.Title);
 
             NativeUi.DrawVeilTimer(hud,veil);
+            if(CanExplore&&InteractionApproach.Reaches(foot,link.Exit,Grid))NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());

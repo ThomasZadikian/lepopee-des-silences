@@ -1014,14 +1014,14 @@ public partial class Camp : Node2D
             NativeUi.DrawVeilTimer(this,c.veil);
             if(c.dialog==""){
                 var nearby=c.Nearby();
-                var n=c.InteractiveAt(c.world.GetLocalMousePosition())??nearby;
+                var n=nearby??c.InteractiveAt(c.world.GetLocalMousePosition());
                 if(n!=null){
                     var actor=c.actors.FirstOrDefault(a=>a.Site==n.Id&&a.Art.Sprite.Visible);
                     var anchor=c.pickups.TryGetValue(n.Id,out var pickup)?pickup.Sprite.Position+new Vector2(pickup.Sprite.Texture.GetWidth()*pickup.Sprite.Scale.X/2,0):
                         actor!=null?actor.Art.Sprite.Position+new Vector2(actor.Art.Sprite.Texture.GetWidth()*actor.Art.Sprite.Scale.X*.5f,-7):n.At-new Vector2(0,77);
                     var p=c.world.Transform*anchor;
                     bool passage=n.Id=="ruin"&&c.phase==4||n.Id=="clearing-return"&&c.arrivalStage==ArrivalCompleted;
-                    var text=passage?n.Name+"  ›":(n==nearby?"E  ·  ":"")+n.Name;
+                    var text=(n==nearby?GameControls.Label(GameControls.Use)+"  ·  ":"")+n.Name+(passage?"  ›":"");
                     float width=Mathf.Max(160,c.font.GetStringSize(text,HorizontalAlignment.Left,-1,17).X+22);
                     float x=Mathf.Clamp(p.X-width/2,24,1648-width),y=Mathf.Clamp(p.Y-44,112,795);
                     if(n==nearby)NativeUi.DrawBubble(this,new Vector2((1672-width)/2,862),width,text);

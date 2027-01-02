@@ -55,11 +55,15 @@ public partial class SideBattle
         }
         Submit(order);
     }
-    private void Browse(string key)
+    private void Browse(string key,string? tab=null)
     {
         if(key=="meter"&&!developerMode)return;
         CaptureHorizonReturn(key);
-        if(IsHorizonModalPanel(key)&&!IsHorizonModalPanel(panel))horizonTab="Essentiel";
+        if(IsHorizonModalPanel(key))
+        {
+            if(tab!=null)horizonTab=tab;
+            else if(!IsHorizonModalPanel(panel))horizonTab="Essentiel";
+        }
         if(key=="arts"&&!(Active is { } actor&&CharacterArts.CanAccess(actor.Combatant.SourceDefinitionKey,view.ArtsIntroduced)))return;
         if (key == "move") OpenRanks();
         selection = null; hint = ""; panel = key; page = 0; Controls();
@@ -105,7 +109,6 @@ public partial class SideBattle
         foreach (var b in buttons) { b.Hide(); b.QueueFree(); }
         buttons.Clear();actionCards.Clear();reading=null;shortcuts.Clear();dock=default;ResetItemPanel();
         if(HorizonModalControls())return;
-        if(StatusControls())return;
         if(DreamControls()||ScriptedControls()||RewardControls()||TutorialControls())return;
         if (phase=="turn") return;
         if (phase=="opening") { Btn("Passer  ·  Échap", Next, 1450, 856, 185); return; }
@@ -142,9 +145,12 @@ public partial class SideBattle
             if(developerMode) Btn("Bilan des dégâts", () => Browse("meter"), 618, 566, 205);
             Btn("Continuer   →", Finish, developerMode?840:724, 566, developerMode?205:224); return;
         }
-        if(TutorialAction==null)
+        if(TutorialAction is null or ClearingEncounter.InspectAction)
         {
             var f=HorizonLayout.R(1510,21,112,38);Btn("◉ Fiches",()=>Profile(),f.Position.X,f.Position.Y,f.Size.X,command:true).Size=f.Size;
+        }
+        if(TutorialAction==null)
+        {
             var st=HorizonLayout.R(1630,21,105,38);var owner=party.Select(u=>u.Combatant).FirstOrDefault(c=>VisibleStatuses(c).Length>0)??roster.Select(u=>u.Combatant).FirstOrDefault(c=>VisibleStatuses(c).Length>0);
             Btn("✦ États",()=>{if(owner!=null)OpenStatus(new StatusHit(owner.Id,null,default));},st.Position.X,st.Position.Y,st.Size.X,owner==null?"Aucun état actif":null,command:true).Size=st.Size;
         }
@@ -356,7 +362,7 @@ public partial class SideBattle
             {
                 var unit=roster.Single(u=>u.Combatant.Id==id);
                 if(panel=="inspect"&&inspecting==id){Browse("");return;}
-                inspecting=id;Browse("inspect");
+                inspecting=id;Browse("inspect","Essentiel");
             }
         }
     }

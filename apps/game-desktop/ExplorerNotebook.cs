@@ -126,7 +126,7 @@ internal sealed partial class ExplorerNotebook : Control
     {
         var b = new Button { Text = text, Position = at, CustomMinimumSize = size };
         NativeUi.StyleButton(b);
-        b.AddThemeFontSizeOverride("font_size", font);
+        b.AddThemeFontSizeOverride("font_size", NativeTypography.FromLegacy(font));
         return b;
     }
 
@@ -156,7 +156,7 @@ internal sealed partial class ExplorerNotebook : Control
             AutowrapMode = TextServer.AutowrapMode.WordSmart,
             HorizontalAlignment = center ? HorizontalAlignment.Center : HorizontalAlignment.Left,
         };
-        text.AddThemeFontSizeOverride("font_size", font);
+        text.AddThemeFontSizeOverride("font_size", NativeTypography.FromLegacy(font));
         text.AddThemeColorOverride("font_color", ink);
         if (ink != Ink)
         {

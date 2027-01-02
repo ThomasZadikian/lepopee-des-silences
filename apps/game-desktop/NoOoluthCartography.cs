@@ -133,7 +133,7 @@ internal sealed partial class NoOoluthCartography : Node
         "Votre carte se dessine automatiquement à mesure que vous explorez. Les parties encore inconnues restent masquées. Vos découvertes précédentes sont conservées.",
         "Votre position est indiquée par le point doré. Les lieux et événements importants apparaissent sur la carte lorsque vous les découvrez. La légende distingue les passages ouverts, temporaires, fermés ou inconnus.",
         "Les saisons modifient certains chemins. La carte et la mini-carte actualisent les passages connus sans effacer vos découvertes. Revenez dans les lieux déjà visités pour découvrir de nouvelles voies.",
-        $"La mini-carte se trouve en haut à droite pendant l’exploration. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment.",
+        $"La mini-carte se trouve en haut de l’écran et change de côté pour ne pas masquer le personnage. Cliquez dessus, utilisez la touche {GameControls.Label(GameControls.Map)} ou choisissez Carte dans le menu pour consulter cet atlas à tout moment.",
         $"Le registre en bas à droite affiche vos objectifs. Avec {GameControls.QuestKey}, ouvrez le journal. Chaque quête ajoutée est suivie automatiquement ; défilez le registre et sélectionnez une quête pour repérer son objectif connu sur la carte."
     ];
     internal int[] ExploredCells=>Enumerable.Range(0,CellCount).Where(i=>revealed[i]).ToArray();
@@ -295,6 +295,12 @@ internal sealed partial class NoOoluthCartography : Node
     void QueueMaps()
     {
         mini?.Refresh();atlas?.Refresh();
+    }
+    public override void _Process(double delta)
+    {
+        if(mini==null||miniButton==null)return;
+        var at=HorizonExplorationLayout.Dock(mini,HorizonExplorationLayout.MiniMap).Position;
+        if(mini.Position!=at){mini.Position=at;miniButton.Position=at;}
     }
     void BuildUi()
     {

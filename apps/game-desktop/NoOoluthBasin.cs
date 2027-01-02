@@ -139,7 +139,7 @@ public partial class NoOoluth
             }
         }
         NativeUi.DrawPanel(hud,rect);
-        for(int i=0;i<lines.Count;i++)hud.DrawString(font,rect.Position+new Vector2(16,31+i*22),lines[i],HorizontalAlignment.Center,738,18,NativeUi.Gold);
+        for(int i=0;i<lines.Count;i++)hud.DrawString(font,rect.Position+new Vector2(16,31+i*22),lines[i],HorizontalAlignment.Center,738,NativeTypography.Body,NativeUi.Gold);
     }
     bool CanCommitBasinClimate(NoOoluthTerrain target)=>target.Can(Foot,Height)&&
         (terrain.Region(Foot).Id!=BasinId||regionalRegistry.Load("calm").Can(Foot,Height));

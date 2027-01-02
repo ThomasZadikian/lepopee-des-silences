@@ -12,7 +12,7 @@ internal static class HorizonLayout
     internal static Vector2 P(float x,float y)=>new(x*Logical.X/Design.X,y*Logical.Y/Design.Y);
     internal static Rect2 R(float x,float y,float w,float h)=>new(P(x,y),P(w,h));
     internal static float X(float x)=>P(x,0).X;
-    internal static int Font(float size)=>Math.Max(9,Mathf.RoundToInt(size*Logical.Y/Design.Y));
+    internal static int Font(float size)=>NativeTypography.FromLegacy(Mathf.RoundToInt(size*Logical.Y/Design.Y));
     internal const float SideWidth=292,SideHeight=282,Bottom=1066, Margin=25;
     internal static Rect2 SideDock(bool ally)=>R(ally?1920-Margin-SideWidth:Margin,Bottom-SideHeight,SideWidth,SideHeight);
     internal static Rect2 Command(int index,int count=7)
@@ -82,6 +82,7 @@ internal static class HorizonLayout
     }
     internal static void Verify()
     {
+        HealthGauge.Verify();
         if(Math.Abs(P(1920,1080).X-Logical.X)>.01f||Math.Abs(P(1920,1080).Y-Logical.Y)>.01f)throw new Exception("Horizon : conversion Full HD incorrecte.");
         if(Command(6).End.Y>Logical.Y||Party(3,4).End.Y>Logical.Y||Modal.End.X>Logical.X||SideDock(true).Size!=SideDock(false).Size||Math.Abs(Command(6).End.Y-Party(3,4).End.Y)>.01f||RankX(0,false)-RankX(0,true)<500)throw new Exception("Horizon : dépassement du cadre.");
         var ss=new[]{new BattleProjection.Seat(Guid.NewGuid(),true,"porteur",0,0,false,false),new BattleProjection.Seat(Guid.NewGuid(),false,"prologue-veilleur",0,0,false,false)};

@@ -52,7 +52,7 @@ public partial class SideBattle
         }
         return l.ToArray();
     }
-    private string GuideExplanation=>CurrentLesson?.Key=="talents"?TalentGuide(guideTalentStep):CurrentLesson?.Explanation??"Certaines compétences permettent d’analyser les ennemis. Tant qu’un ennemi est inconnu, sa fiche détaillée ne peut pas être consultée. L’analyse la révèle.";
+    private string GuideExplanation=>CurrentLesson?.Key=="talents"?TalentGuide(guideTalentStep):CurrentLesson?.Explanation??"Certaines compétences permettent d’analyser les ennemis. Les états actifs sont visibles même pour un ennemi inconnu. L’analyse révèle ses statistiques, affinités et talents définitivement pour cette espèce.";
     private string GuideTitle=>CurrentLesson?.Key=="talents"?$"APPRENTISSAGE · ANALYSE {profileLesson+1}/{DossierLessonCount} · TALENTS {guideTalentStep+1}/{GuideTalentLast+1}":profileLesson<DossierLessonCount?$"APPRENTISSAGE · ANALYSE {profileLesson+1}/{DossierLessonCount}":"APPRENTISSAGE · ANALYSE";
 
     private Button? glowingButton;
@@ -195,7 +195,7 @@ public partial class SideBattle
                 "Ouvre Talents pour utiliser Perce-nuit, ton premier talent inné.",
             "item"=>panel=="target"?"Clique sur le Porteur pour lui faire utiliser l’herbe.":
                 panel=="items"?"Choisis l’Herbe médicinale : elle restaure jusqu’à 20 PV.":"Ouvre Objets pour utiliser l’herbe récoltée.",
-            ClearingEncounter.InspectAction=>"Le loup est désormais analysé. Clique sur lui pour ouvrir sa fiche.",
+            ClearingEncounter.InspectAction=>"Le loup est désormais analysé. Clique sur le loup ou sur Fiches pour consulter sa fiche.",
             _=>""
         };
     }

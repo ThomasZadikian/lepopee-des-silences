@@ -53,8 +53,8 @@ public partial class NoOoluth
     {
         var rect=new Rect2((hud.Size.X-620)/2,hud.Size.Y-82,620,66);
         NativeUi.DrawPanel(hud,rect);
-        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,25),pendingClimate is {} requested?RegionalStateName(requested)+" · repli local":RegionalStateName(currentClimate),HorizontalAlignment.Center,584,19,NativeUi.Gold);
-        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,49),climateHint,HorizontalAlignment.Center,584,15,new Color(.89f,.86f,.77f));
+        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,25),pendingClimate is {} requested?RegionalStateName(requested)+" · repli local":RegionalStateName(currentClimate),HorizontalAlignment.Center,584,NativeTypography.Body,NativeUi.Gold);
+        hud.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(18,49),climateHint,HorizontalAlignment.Center,584,NativeTypography.Compact,new Color(.89f,.86f,.77f));
     }
     float NightAmount=>NoOoluthSeasonClock.Night(NativeProfile.NoOoluth.SeasonElapsed);
     float DawnAmount=>NoOoluthSeasonClock.Dawn(NativeProfile.NoOoluth.SeasonElapsed);

@@ -129,26 +129,58 @@ public partial class SideBattle
             horizonDialog!.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);await Draw("09-six-talents");
             if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception($"Les six talents ne sont pas présentés : cards={horizonDialog.Body.GetChildren().OfType<PanelContainer>().Count()}, inspecting={inspecting}, target={target}, tab={horizonTab}.");
             KeyPress(Key.Escape);if(HorizonModalOpen||panel!=""||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("La fiche consomme une action.");
-            // The very same status shell is now glass and adapts to content.
-            var effects=roster.Single(u=>u.Combatant.Id==target).Combatant.StatusEffects;
-            OpenStatus(new StatusHit(target,effects.First().Key,default));
-            for(int i=0;i<3;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+            // The detailed status view is now a fourth tab of the SAME dossier.
+            // Clicking a badge opens that tab directly even during target selection.
+            var effects=VisibleStatuses(roster.Single(u=>u.Combatant.Id==target).Combatant);
+            Attack();await Draw("09b-ciblage-etats");
+            var beforeStatusTargets=selection!.Targets.ToArray();
+            var badge=statusHits.Last(h=>h.Fighter==target&&h.Key==effects.First().Key);
+            ClickCombatPoint(badge.Bounds.GetCenter());
             await Draw("10-etats");
-            if(!StatusOpen||!HorizonModalOpen||
-                horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()!=effects.Count)
-                throw new Exception($"Les états courts doivent tenir dans une fiche adaptée, sans perdre les lignes. status={StatusOpen}, modal={HorizonModalOpen}, height={horizonDialog?.PanelBounds.Size.Y}, cards={horizonDialog?.Body.GetChildren().OfType<PanelContainer>().Count()}, effects={effects.Count}.");
+            var stateCards=horizonDialog?.Body.GetChildren().OfType<PanelContainer>().ToArray()??[];
+            if(!StatusOpen||inspecting!=target||horizonDialog?.Tabs.Count!=4||
+                stateCards.Length!=effects.Length||
+                stateCards.Select(c=>((StyleBoxFlat)c.GetThemeStylebox("panel")).BgColor).Distinct().Count()!=1)
+                throw new Exception("Le dossier unifié doit afficher tous les états sans carte surlignée.");
+            horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
+            if(!HorizonModalOpen||StatusOpen||inspecting!=target)throw new Exception("La fiche doit rester ouverte lorsqu’on quitte États.");
+            horizonDialog.Tabs["États"].EmitSignal(Button.SignalName.Pressed);
             KeyPress(Key.Escape);
-            // The one-state case reported by Thomas, using the exact same
-            // status renderer and one real effect from this fixture.
-            var brief=new HorizonDialog();
-            var single=effects.First();
-            brief.Build("ÉTATS EN COURS","Le Veilleur","1 état actif",null,serif,[],"",_=>{},()=>{});
-            brief.Talent(single.DisplayName,"ALTÉRATION",StatusDuration(single),string.Join("\n",StatusDescription(single)),HorizonStatusIcon(single));
-            HorizonLayer().AddChild(brief);brief.FitToContent();
+            if(panel!="target"||selection?.Targets.SequenceEqual(beforeStatusTargets)!=true||
+                view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("Lire un état doit restituer exactement le ciblage.");
+            Browse("");
+            // Une créature non analysée possède des états visibles, mais ne
+            // révèle toujours ni statistiques, ni affinités, ni talents.
+            Reset(BattleCharsetReference.MinaWind);Ready();await Draw("10a-etat-inconnu-plateau");
+            var unknown=roster.First(u=>u.Combatant.Side=="Enemy"&&VisibleStatuses(u.Combatant).Length==1);
+            if(Readable(unknown))throw new Exception("Le test de confidentialité nécessite une créature inconnue.");
+            var single=VisibleStatuses(unknown.Combatant).Single();
+            var unknownBadge=statusHits.Last(h=>h.Fighter==unknown.Combatant.Id&&h.Key==single.Key);
+            ClickCombatPoint(unknownBadge.Bounds.GetCenter());
             for(int i=0;i<5;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
-            if(brief.PanelBounds.Size.Y>=HorizonLayout.Modal.Size.Y*.66f)
-                throw new Exception($"Une fiche d’état unique ne doit pas remplir la hauteur : {brief.PanelBounds.Size.Y}, body={brief.Body.GetCombinedMinimumSize().Y}.");
-            await Draw("10b-etat-unique");brief.Hide();brief.QueueFree();
+            if(!StatusOpen||inspecting!=unknown.Combatant.Id||
+                horizonDialog?.Tabs.Keys.ToHashSet().SetEquals(["Essentiel","États"])!=true||
+                horizonDialog.Body.GetChildren().OfType<PanelContainer>().Count()!=1||
+                horizonDialog.PanelBounds.Size.Y>=HorizonLayout.Modal.Size.Y*.80f)
+                throw new Exception("Un état unique reste visible dans une fiche compacte, sans divulguer la fiche inconnue.");
+            await Draw("10b-etat-unique");
+            horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
+            if(horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Faiblesses")!=null||
+                horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Ressources")!=null||
+                horizonDialog.Tabs.ContainsKey("Talents")||horizonDialog.Tabs.ContainsKey("Statistiques"))
+                throw new Exception("Les données d’une espèce inconnue restent protégées.");
+            await Draw("10c-ennemi-inconnu");
+            KeyPress(Key.Escape);
+            // Le portrait/l'état d'un allié ouvre le même dossier qu'un ennemi.
+            Reset(BattleCharsetReference.Horizon);Ready();await Draw("10d-allié-plateau");
+            mina=party.Single(u=>u.Combatant.SourceDefinitionKey=="character.mina").Combatant;
+            var allyBadge=statusHits.First(h=>h.Fighter==mina.Id);
+            ClickCombatPoint(allyBadge.Bounds.GetCenter());
+            if(!StatusOpen||inspecting!=mina.Id||horizonDialog?.Tabs.Count!=4)
+                throw new Exception("Les joueurs disposent aussi du dossier unifié.");
+            await Draw("10e-etats-allie");KeyPress(Key.Escape);
+            target=roster.First(u=>u.Combatant.Side=="Enemy").Combatant.Id;
+            GD.Print("HORIZON_UNIFIED_STATES_OK");
             // Real roster and turn cue, isolated visual fixture of an enemy
             // announcement; actual combat resolution is tested separately.
             var enemy=roster.Single(u=>u.Combatant.Id==target).Combatant;

@@ -16,12 +16,13 @@ public partial class SideBattle
     private void LabelAt(string text, float x, float y, int size, Color? color = null, float width = -1, bool center = false, bool title = false)
     {
         var f = title ? serif : ThemeDB.FallbackFont;
+        size=NativeTypography.Normalize(size);
         if (width > 0 && text.Length > 10)
         {
             var measured = f.GetStringSize(text, fontSize: size).X;
             if (measured > width)
             {
-                size = Math.Max(13, (int)(size * width / measured));
+                size = NativeTypography.FitBelow(size,(int)(size * width / measured));
                 if (f.GetStringSize(text, fontSize: size).X > width)
                 {
                     int low = 0, high = text.Length;
@@ -394,18 +395,31 @@ public partial class SideBattle
             hovered=candidate; // Show the exact target the demonstration will confirm.
         gaugeFocus=hovered;
         bool threatPreview=phase=="enemy-choice"&&cue!=null;
+        var actingSeat=HorizonTurnSeat();
         foreach (var s in seats.OrderBy(x => frames[x.Id].Foot.Y).OrderBy(x => stage==BattleStage.MinaDream&&dreamGaze ? x.Ally : cue?.ActorId == x.Id))
         {
             var rect = frames[s.Id].Bounds; rect.Position += Offset(s.Id);
             if(life[s.Id]<=0)
             {
-                if(s.Figure=="wolf"&&!reduced&&hitAt.TryGetValue(s.Id,out var impact))
+                var death=EnemyDeathDuringFeedback(s.Id);
+                if(!s.Ally&&death.Opacity>.001f)
                 {
-                    float fade=Mathf.SmoothStep(0,.52f,visualClock-impact);
-                    var fallen=ExpressiveSheet("wolf");
-                    var foot=new Vector2(rect.GetCenter().X,rect.End.Y);
-                    DrawTextureRectRegion(fallen,ExpressiveBattlePoses.WolfDestination(foot,rect.Size.X),
-                        BattleCharsets.Cell(ExpressiveBattlePoses.WolfDown),new Color(.83f,.77f,.81f,1-fade));
+                    // Hold the final actual impact location; a later strike
+                    // may have reprojected the already defeated formation.
+                    if(pendingFeedbackAnchors.TryGetValue(s.Id,out var last))rect=last;
+                    var (fallen,fallenDestination,fallenSource)=FigurePose(s,rect);
+                    if(s.Figure=="wolf"&&!reduced&&death.Releasing)
+                    {
+                        fallen=ExpressiveSheet("wolf");
+                        var foot=new Vector2(rect.GetCenter().X,rect.End.Y);
+                        fallenDestination=ExpressiveBattlePoses.WolfDestination(foot,rect.Size.X);
+                        fallenSource=BattleCharsets.Cell(ExpressiveBattlePoses.WolfDown);
+                    }
+                    var fallenTint=SceneTint(new Vector2(rect.GetCenter().X,rect.End.Y));
+                    if(death.Releasing)fallenTint=fallenTint.Lerp(new Color(.83f,.77f,.81f),.35f);
+                    fallenTint.A*=death.Opacity;
+                    if(fallenSource is Rect2 fallenCell)DrawTextureRectRegion(fallen,fallenDestination,fallenCell,fallenTint);
+                    else DrawTextureRect(fallen,fallenDestination,false,fallenTint);
                 }
                 continue;
             }
@@ -434,6 +448,8 @@ public partial class SideBattle
             var color=halo.Colour;
             if(DreamFrozen(s.Id))halo=new BattleTargetHalo.State(true,false,new Color("b76ff9"),BattleTargetHalo.Pulse(visualClock,reduced));
             targetHalo.Draw(this,art,source,destination,halo);
+            targetHalo.Draw(this,art,source,destination,BattleTargetHalo.Actor(
+                actingSeat?.Id==s.Id,life[s.Id]>0,visualClock,reduced));
             var tint = life[s.Id] <= 0 ? new Color(.44f, .42f, .5f, .5f) : Colors.White;
             if (hit && elapsed < impactShownAt+.18f*actionScale && cue?.Impacts.Any(h => h.CombatantId == s.Id && h.VitalityDelta > 0) == true) tint = new(1.7f, .73f, .6f);
             else if(s.Figure!="dream-eye")
@@ -496,11 +512,12 @@ public partial class SideBattle
         float barWidth=Math.Max(30,width-108);
         void Track(float top,int value,int max,Color color,float height,string label)
         {
-            DrawRect(new(x,top,barWidth,height),new("393141"));
-            DrawRect(new(x,top,barWidth*Math.Clamp((float)value/Math.Max(max,1),0,1),height),color);
+            if(label.EndsWith(" PV",StringComparison.Ordinal)||label=="K.O.")HealthGauge.Paint(this,new Rect2(x,top,barWidth,height),value,max);
+            else{DrawRect(new(x,top,barWidth,height),new("393141"));
+                DrawRect(new(x,top,barWidth*Math.Clamp((float)value/Math.Max(max,1),0,1),height),color);}
             LabelAt(label,x+barWidth+5,top+height+2,15,ink,width-barWidth-5);
         }
-        Track(y,life[c.Id],c.MaxVitality,new("9fcead"),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
+        Track(y,life[c.Id],c.MaxVitality,HealthGauge.Ink(life[c.Id],c.MaxVitality),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
         if(c.Guard>0 && life[c.Id]>0)
         {
             float guardWidth=barWidth*Math.Clamp((float)c.Guard/Math.Max(c.MaxVitality,1),0,1);
@@ -594,7 +611,7 @@ public partial class SideBattle
             HPanel(banner,new Color(HorizonLayout.Glass,feedback*HorizonLayout.Glass.A),new Color(HorizonLayout.Gold,feedback*.44f));
             HText(cue.ActorName.ToUpperInvariant(),732,123,14,new Color(HorizonLayout.Gold,feedback),456,true);
             HText(ActionName(cue),732,155,27,new Color(HorizonLayout.Ink,feedback),456,true,true);
-            if(hit&&ArtResult(cue) is { } result)
+            if(hit&&FeedbackAge>=0&&ArtResult(cue) is { } result)
             {
                 HPanel(HR(720,177,480,29),new Color(new Color("0c1121"),feedback*.82f));
                 HText(result,732,198,16,new Color(HorizonLayout.Gold,feedback),456,true);
@@ -905,7 +922,6 @@ public partial class SideBattle
         }
         else Hud();
         checkingDraw=false;
-        if(StatusOpen&&!HorizonModalOpen){DrawStatusWindow();return;}
         if (!HorizonModalOpen && panel is ("journal" or "meter" or "menu"))
         {
             DrawRect(new(Vector2.Zero, Canvas), new(.04f, .02f, .08f, .77f));

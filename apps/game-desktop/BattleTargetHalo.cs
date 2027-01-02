@@ -19,6 +19,10 @@ internal sealed class BattleTargetHalo
     }
 
     internal static State Threat(float seconds,bool reduced)=>new(true,false,Enemy,Pulse(seconds,reduced));
+    // Current actor is independent of targeting and selection. The gold aura
+    // remains visible throughout the actor's turn, including enemy actions.
+    internal static State Actor(bool active,bool alive,float seconds,bool reduced)
+        =>new(active&&alive,active&&alive,Focus,Pulse(seconds,reduced));
 
     private sealed record Mask(Texture2D Wide,Texture2D Gold,Vector2 MarginRatio);
     private readonly Dictionary<(ulong Id,Rect2I Region),Mask> cache=[];
@@ -114,6 +118,11 @@ internal sealed class BattleTargetHalo
             Pulse(.7f,true)!=1||Resolve(true,true,true,false,true,false,0,false).Visible||
             Resolve(false,true,true,true,true,true,0,false).Visible||Resolve(true,false,true,true,true,true,0,false).Visible)
             throw new Exception("Le halo doit distinguer disponibilité et focus sans modifier le ciblage.");
+        var actor=Actor(true,true,0,false);var actorLow=Actor(true,true,.7f,false);
+        if(!actor.Visible||actor.Colour!=Focus||actor.Strength<=actorLow.Strength||
+            Actor(false,true,0,false).Visible||Actor(true,false,0,false).Visible||
+            Actor(true,true,.7f,true).Strength!=1)
+            throw new Exception("Le halo doré de l’acteur actif doit pulser, sans suivre le ciblage ni un combattant K.O.");
         // An isolated opaque pixel must produce a tight edge and a wider soft glow.
         var alpha=new float[25*25];alpha[12*25+12]=1;
         var edge=Dilate(alpha,25,25,2);var wide=Blur(Blur(alpha,25,25,4),25,25,4);

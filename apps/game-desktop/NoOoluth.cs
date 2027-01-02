@@ -246,7 +246,7 @@ public partial class NoOoluth : Node2D
         hud.Draw+=()=>{
             if(OpeningTutorial)
             {
-                NativeUi.DrawExplorationPulse(hud,HorizonExplorationLayout.MiniMap,reduced?1:.5f+.5f*Mathf.Sin(clock*3));
+                NativeUi.DrawExplorationPulse(hud,HorizonExplorationLayout.Dock(hud,HorizonExplorationLayout.MiniMap),reduced?1:.5f+.5f*Mathf.Sin(clock*3));
                 return;
             }
             if(afterBell!=null){DrawBeats();return;}

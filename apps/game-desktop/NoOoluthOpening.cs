@@ -75,7 +75,7 @@ public partial class NoOoluth
         (0,"D’accord… Trouvons un abri. Mais nous reviendrons chercher Hizumi.")
     ];
     static readonly (int Actor,string Text)[] MapLesson=[
-        (-1,"La mini-carte, en haut à droite, vous permet de vous repérer. Vous pouvez consulter la carte complète en cliquant sur la mini-carte, via le menu d’exploration ou le raccourci indiqué dans le carnet."),
+        (-1,"La mini-carte, en haut de l’écran, vous permet de vous repérer. Elle change de côté si elle masque votre personnage. Vous pouvez consulter la carte complète en cliquant sur la mini-carte, via le menu d’exploration ou le raccourci indiqué dans le carnet."),
         (-1,"Votre carte se dessine automatiquement à mesure que vous explorez. Les lieux et les événements importants que vous découvrez y seront consignés.")
     ];
 

@@ -165,7 +165,7 @@ public partial class NoOoluth
             var list=scroll.GetNode<Control>("ListeSuivie");
             var initialCards=list.GetChildren().OfType<Button>().ToArray();
             if(!register.Visible||followed.Length!=4||initialCards.Length!=followed.Length||
-                register.Position.X<1000||register.Size.X>212||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
+                register.Position!=HorizonExplorationLayout.Dock(register,HorizonExplorationLayout.Quest).Position||register.Size.X>212||register.GetGlobalRect().End.Y>941||register.Size.Y>414||
                 scroll.GetVScrollBar().MaxValue>scroll.GetVScrollBar().Page||!scroll.FollowFocus)
                 throw new Exception("Les quatre cartes séparées doivent être visibles sans défilement.");
             for(int i=0;i<initialCards.Length;i++)
@@ -177,6 +177,47 @@ public partial class NoOoluth
                     (i>0&&initialCards[i-1].GetGlobalRect().End.Y>=card.GetGlobalRect().Position.Y))
                     throw new Exception("Chaque quête doit disposer d’une vraie carte indépendante, sélectionnable, séparée et lisible.");
             }
+            // Exercise the real world-to-screen projection at both edges,
+            // without moving the character to an invalid terrain position.
+            var originalPosition=world.Position;
+            var mini=cartography.GetNode<Control>("CartographieNoOoluth/AtlasEtMinicarte/MinicarteNord");
+            var mapClick=cartography.GetNode<Button>("CartographieNoOoluth/AtlasEtMinicarte/OuvrirCarte");
+            void ProjectFoot(Vector2 screen)=>world.Position+=screen-world.GetGlobalTransformWithCanvas()*Foot;
+            try
+            {
+                ProjectFoot(new Vector2(1510,420));
+                for(int i=0;i<8;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(!HorizonExplorationLayout.IsLeft(register)||register.Position.X>200||
+                    mini.Position!=HorizonExplorationLayout.At(HorizonExplorationLayout.MiniMap,true).Position||mapClick.Position!=mini.Position||
+                    !notebook.QuestHudContains(register.GetGlobalRect().GetCenter()))
+                    throw new Exception("Carte, bouton carte et registre ne suivent pas le même côté.");
+                var card=initialCards.Single(c=>c.Name=="Quete-calf");
+                var point=card.GetGlobalRect().GetCenter();
+                GetViewport().PushInput(new InputEventMouseMotion{Position=point,GlobalPosition=point},true);
+                GetViewport().PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=true,ButtonMask=MouseButtonMask.Left},true);
+                GetViewport().PushInput(new InputEventMouseButton{Position=point,GlobalPosition=point,ButtonIndex=MouseButton.Left,Pressed=false},true);
+                if(inventory.Quests.EffectiveActive(ReadQuests())!="calf")throw new Exception("Le clic réel du registre déplacé est perdu.");
+                var click=mapClick.GetGlobalRect().GetCenter();
+                GetViewport().PushInput(new InputEventMouseMotion{Position=click,GlobalPosition=click},true);
+                GetViewport().PushInput(new InputEventMouseButton{Position=click,GlobalPosition=click,ButtonIndex=MouseButton.Left,Pressed=true,ButtonMask=MouseButtonMask.Left},true);
+                GetViewport().PushInput(new InputEventMouseButton{Position=click,GlobalPosition=click,ButtonIndex=MouseButton.Left,Pressed=false},true);
+                if(!cartography.IsOpen)throw new Exception("La minicarte déplacée n'est plus cliquable.");
+                cartography.CloseMap();
+                ProjectFoot(new Vector2(835,420));
+                for(int i=0;i<8;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(!HorizonExplorationLayout.IsLeft(register))throw new Exception("Le HUD oscille après avoir libéré le joueur.");
+                ProjectFoot(new Vector2(125,420));
+                for(int i=0;i<8;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                if(HorizonExplorationLayout.IsLeft(register)||mini.Position!=HorizonExplorationLayout.MiniMap.Position||
+                    mapClick.Position!=mini.Position||register.Position!=HorizonExplorationLayout.Quest.Position)
+                    throw new Exception("Le HUD ne revient pas à droite quand le joueur entre dans la marge gauche.");
+                GD.Print("HORIZON_DOCK_AVOIDANCE_INPUT_OK");
+            }
+            finally{world.Position=originalPosition;SelectQuestFromMap("pump");}
+            // Quest selection can refresh the cards; read the live children again.
+            scroll=register.GetNode<ScrollContainer>("QuetesSuivies");
+            list=scroll.GetNode<Control>("ListeSuivie");
+            initialCards=list.GetChildren().OfType<Button>().ToArray();
             if(initialCards[0].GetThemeStylebox("normal") is not StyleBoxFlat mainFrame||mainFrame.BorderWidthLeft<=mainFrame.BorderWidthRight)
                 throw new Exception("La quête principale doit posséder son liseré doré.");
             initialCards.Single(c=>c.Name=="Quete-calf").EmitSignal(Button.SignalName.Pressed);
@@ -196,7 +237,7 @@ public partial class NoOoluth
             scroll.ScrollVertical=0;
             register.GetNode<Button>("ToggleQuestTracker").EmitSignal(Button.SignalName.Pressed);
             await Frame("01c-registre-reduit");
-            if(!inventory.Quests.Collapsed||register.Size.Y>50||register.Position!=HorizonExplorationLayout.Quest.Position)
+            if(!inventory.Quests.Collapsed||register.Size.Y>50||register.Position!=HorizonExplorationLayout.Dock(register,HorizonExplorationLayout.Quest).Position)
                 throw new Exception("Le registre doit se réduire sous la minicarte sans déplacer les notifications.");
             register.GetNode<Button>("ToggleQuestTracker").EmitSignal(Button.SignalName.Pressed);
             await Frame("01d-registre-deplie");

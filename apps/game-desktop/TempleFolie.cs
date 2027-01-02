@@ -142,12 +142,14 @@ public partial class TempleFolie : Node2D
             if(battleSaveFailed&&!arriving&&!arrivalDialogue.Active&&!transitioning&&!encounterOpening&&!notebook.IsOpen&&!menu.Visible)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
-                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,21,NativeUi.Text);
+                hud.DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),"Sauvegarde impossible · F5 pour réessayer.",HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,NativeTypography.Body,NativeUi.Text);
             }
             if(!CanExplore)return;
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
 
             NativeUi.DrawVeilTimer(hud,veil);
+            if(!arts.BlocksMovement&&(InteractionApproach.Reaches(foot,entrance,scenery.Grid)||InteractionApproach.Reaches(foot,exit,scenery.Grid)||
+                connected&&TempleAnnexLinks.Near("folie",foot,scenery.Grid)!=null))NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());

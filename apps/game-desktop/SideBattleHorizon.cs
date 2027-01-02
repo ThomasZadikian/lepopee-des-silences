@@ -101,10 +101,11 @@ public partial class SideBattle
             void Bar(float y,int number,int maximum,Color col,string label)
             {
                 float width=Math.Max(25,w-65);LabelAt(label,x,y+4,9,col,20);
-                DrawRect(new Rect2(x+21,y,width,3),new Color("344053"));DrawRect(new Rect2(x+21,y,width*Mathf.Clamp(number/(float)Math.Max(1,maximum),0,1),3),col);
+                if(label=="PV")HealthGauge.Paint(this,new Rect2(x+21,y,width,3),number,maximum);
+                else{DrawRect(new Rect2(x+21,y,width,3),new Color("344053"));DrawRect(new Rect2(x+21,y,width*Mathf.Clamp(number/(float)Math.Max(1,maximum),0,1),3),col);}
                 LabelAt($"{number}/{maximum}",x+24+width,y+4,9,HorizonLayout.Ink,w-width-24,true);
             }
-            int hp=life.GetValueOrDefault(c.Id,c.CurrentVitality);Bar(sy+19,hp,c.MaxVitality,HorizonLayout.Hp,"PV");
+            int hp=life.GetValueOrDefault(c.Id,c.CurrentVitality);Bar(sy+19,hp,c.MaxVitality,HealthGauge.Ink(hp,c.MaxVitality),"PV");
             int mana=c.Mana;
             if(phase=="action"&&hit&&cue?.ActorId==c.Id&&!cue.Automatic&&cue.Kind==TacticalCombatEventDto.SkillKind&&!queue.Any(e=>e.ActorId==c.Id&&e.Kind=="Skill"))
                 mana=session.View.Allies.FirstOrDefault(u=>u.Combatant.Id==c.Id)?.Combatant.Mana??mana;
@@ -202,8 +203,11 @@ public partial class SideBattle
         var c=a.Combatant;var foot=cameraPose*f.Bounds.Position;float center=(cameraPose*f.Bounds.GetCenter()).X;var r=new Rect2(center-40,foot.Y-33,80,25);
         HPanel(r,new Color("12182be6"),new Color("b89b6e77"));
         void Bar(int cur,int max,float y,Color col,string label)
-        {LabelAt(label,r.Position.X+4,r.Position.Y+y+4,10,col,17);var a=new Rect2(r.Position.X+24,r.Position.Y+y,51,4);DrawRect(a,new Color("344053"));DrawRect(new Rect2(a.Position,new Vector2(a.Size.X*Mathf.Clamp(cur/(float)Math.Max(1,max),0,1),4)),col);}
-        Bar(life.GetValueOrDefault(c.Id,c.CurrentVitality),c.MaxVitality,5,HorizonLayout.Hp,"PV");Bar(c.Mana,c.MaxMana,15,HorizonLayout.Mp,"PM");
+        {LabelAt(label,r.Position.X+4,r.Position.Y+y+4,10,col,17);var a=new Rect2(r.Position.X+24,r.Position.Y+y,51,4);
+            if(label=="PV")HealthGauge.Paint(this,a,cur,max);
+            else{DrawRect(a,new Color("344053"));DrawRect(new Rect2(a.Position,new Vector2(a.Size.X*Mathf.Clamp(cur/(float)Math.Max(1,max),0,1),4)),col);}}
+        int hp=life.GetValueOrDefault(c.Id,c.CurrentVitality);
+        Bar(hp,c.MaxVitality,5,HealthGauge.Ink(hp,c.MaxVitality),"PV");Bar(c.Mana,c.MaxMana,15,HorizonLayout.Mp,"PM");
     }
     private void HorizonEnemyDetails()
     {
@@ -217,7 +221,7 @@ public partial class SideBattle
             {
                 var r=new Rect2(Mathf.Clamp(x-87,8,Canvas.X-180),y-34,174,31);HPanel(r,new Color("111426e6"),new Color("b89b6e77"));
                 LabelAt(c.DisplayName+$" · {c.CurrentVitality} PV",r.Position.X+3,r.Position.Y+15,14,ink,r.Size.X-6,true,true);
-                {float frac=Mathf.Clamp(c.CurrentVitality/(float)Math.Max(1,c.MaxVitality),0,1);DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,r.Size.X-48,4),new Color("344053"));DrawRect(new Rect2(r.Position.X+24,r.End.Y-6,(r.Size.X-48)*frac,4),HorizonLayout.Hp);}
+                HealthGauge.Paint(this,new Rect2(r.Position.X+24,r.End.Y-6,r.Size.X-48,4),c.CurrentVitality,c.MaxVitality);
                 blocked.Add(r);y=r.Position.Y-6;
             }
             var status=HorizonOrdered(c);if(status.Length==0)continue;

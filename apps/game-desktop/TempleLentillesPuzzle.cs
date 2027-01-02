@@ -206,11 +206,11 @@ public partial class TempleLentilles
         var bag=NativeProfile.Inventory;
         bool free=PuzzleFree&&!quickArts.BlocksMovement;
         ArtInteractionMarker.Place(noteBubble,world.Transform,NoteTarget,viewport,
-            free&&!bag.LensNoteTranslated,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:35);
+            free&&!bag.LensNoteTranslated,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:35,near:PuzzleNear("note"));
         ObservationMarker.Place(noteReadBubble,world.Transform,NoteTarget,viewport,
-            free&&bag.LensNoteTranslated,true,offset:35);
+            free&&bag.LensNoteTranslated,true,offset:35,near:PuzzleNear("note"));
         ArtInteractionMarker.Place(rockBubble,world.Transform,rockStart,viewport,
-            free&&!bag.LensRockMoved,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:42);
+            free&&!bag.LensRockMoved,QuestUi.ObjectiveSymbol(bag.ArtsIntroduced),offset:42,near:PuzzleNear("rock"));
         foreach(var f in hiddenStones)
         {
             f.Sprite.Visible=FindVisible(f);Bubble(f.Bubble,f.Foot,PuzzleFree&&f.Sprite.Visible&&InteractionApproach.Reaches(foot,f.Foot,Grid));

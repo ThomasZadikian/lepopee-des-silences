@@ -15,11 +15,11 @@ internal partial class PrologueLoadingVeil:CanvasLayer
         AddChild(shade);shade.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         title=new Label{Text=room,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
             Position=new Vector2(0,402),Size=new Vector2(1672,58),MouseFilter=Control.MouseFilterEnum.Ignore};
-        title.AddThemeFontOverride("font",Veilles.Title);title.AddThemeFontSizeOverride("font_size",32);
+        title.AddThemeFontOverride("font",Veilles.Title);title.AddThemeFontSizeOverride("font_size",NativeTypography.Title);
         title.Modulate=NativeUi.Gold;shade.AddChild(title);
         status=new Label{Text="Chargement…",Position=new Vector2(0,472),Size=new Vector2(1672,40),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};
-        status.AddThemeFontSizeOverride("font_size",21);status.Modulate=NativeUi.Text;shade.AddChild(status);
+        status.AddThemeFontSizeOverride("font_size",NativeTypography.Body);status.Modulate=NativeUi.Text;shade.AddChild(status);
     }
     public override void _Process(double delta)
     {

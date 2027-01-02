@@ -5,7 +5,7 @@ internal static class NativeUi
     internal static readonly Color Ink = new("111525");
     internal static Color Gold=>PlayerPreferences.Current.Contrast?new("ffe1a0"):new(.83f,.66f,.43f);
     internal static Color Text=>PlayerPreferences.Current.Contrast?Colors.White:new(.97f,.92f,.84f);
-    internal const int ShortcutFontSize=12;
+    internal const int ShortcutFontSize=NativeTypography.Shortcut;
     internal static Color ShortcutInk=>PlayerPreferences.Current.Contrast?Text:new Color("c2b9a9");
     // A key suggestion is secondary typography, never a smaller input hitbox.
     internal static void StyleShortcut(Button button)
@@ -46,7 +46,7 @@ internal static class NativeUi
         button.AddThemeColorOverride("font_hover_color", Text);
         button.AddThemeColorOverride("font_pressed_color", Text);
         button.AddThemeColorOverride("font_disabled_color", new(Text,.55f));
-        button.AddThemeFontSizeOverride("font_size", 25);
+        button.AddThemeFontSizeOverride("font_size", NativeTypography.Body);
     }
 
     internal static void DrawPanel(CanvasItem canvas, Rect2 box, float opacity = .89f)
@@ -59,7 +59,7 @@ internal static class NativeUi
     {
         DrawPanel(canvas,new Rect2(topLeft,new Vector2(width,42)));
         canvas.DrawString(ThemeDB.FallbackFont,topLeft+new Vector2(0,27),text,
-            HorizontalAlignment.Center,width,17,Text);
+            HorizontalAlignment.Center,width,NativeTypography.Body,Text);
     }
 
     // Every playable exploration map uses the same logical HUD coordinates,
@@ -75,25 +75,26 @@ internal static class NativeUi
 
     internal static void DrawExplorationTitle(CanvasItem canvas,string location)
     {
-        DrawPanel(canvas,ExplorationTitle,.94f);
-        var font=Veilles.Title;int fs=18;
-        while(fs>13&&font.GetStringSize(location,fontSize:fs).X>ExplorationTitle.Size.X-12)fs--;
-        canvas.DrawString(font,ExplorationTitle.Position+new Vector2(6,19),location,
-            HorizontalAlignment.Center,ExplorationTitle.Size.X-12,fs,Gold);
+        var title=HorizonExplorationLayout.Dock(canvas,ExplorationTitle);
+        DrawPanel(canvas,title,.94f);
+        var font=Veilles.Title;int fs=NativeTypography.Body;
+        while(fs>NativeTypography.Shortcut&&font.GetStringSize(location,fontSize:fs).X>title.Size.X-12)fs--;
+        canvas.DrawString(font,title.Position+new Vector2(6,19),location,
+            HorizontalAlignment.Center,title.Size.X-12,fs,Gold);
     }
     internal static void DrawVeilTimer(CanvasItem canvas,ExplorationVeil veil)
     {
         if(!veil.HasTimer)return;
-        var rect=new Rect2(22,171,310,49);
+        var rect=new Rect2(HorizonExplorationLayout.IsLeft(canvas)?1340:22,171,310,49);
         DrawPanel(canvas,rect);
         var remaining=veil.Active?veil.ActiveRemaining:veil.CooldownRemaining;
         var maximum=veil.Active?Leds.GameEngine.Application.Runs.ExplorationVeilCycle.DurationSeconds:Leds.GameEngine.Application.Runs.ExplorationVeilCycle.RechargeSeconds;
         var caption=veil.Active?"Voile actif":"Recharge du Voile";
         var tint=veil.Active?Gold:new Color("b8a6cc");
-        canvas.DrawString(ThemeDB.FallbackFont,new Vector2(42,199),
-            $"{caption}  ·  {Math.Ceiling(remaining):0} s",HorizontalAlignment.Left,275,19,tint);
-        canvas.DrawRect(new Rect2(42,207,270,4),new Color(.14f,.12f,.14f,.8f));
-        canvas.DrawRect(new Rect2(42,207,270*(float)(remaining/maximum),4),tint);
+        canvas.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(20,28),
+            $"{caption}  ·  {Math.Ceiling(remaining):0} s",HorizontalAlignment.Left,275,NativeTypography.Body,tint);
+        canvas.DrawRect(new Rect2(rect.Position+new Vector2(20,36),new Vector2(270,4)),new Color(.14f,.12f,.14f,.8f));
+        canvas.DrawRect(new Rect2(rect.Position+new Vector2(20,36),new Vector2(270*(float)(remaining/maximum),4)),tint);
     }
 
 
@@ -111,21 +112,44 @@ internal static class NativeUi
         return new Rect2(Vector2.Zero,viewport).HasPoint(at);
     }
 
-    internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=22)
+    // A compact common prompt for symbol-only events. It appears at the
+    // action rail, not over a character or marker, and never catches clicks.
+    // The scene passes its actual keyboard-contact predicate, including live
+    // collisions, availability and contextual Arts. No second radius exists.
+    internal static void DrawInteractionHint(CanvasItem canvas,Vector2 viewport)
+        =>DrawBubble(canvas,new Vector2((viewport.X-236)/2,viewport.Y-79),236,GameControls.Label(GameControls.Use)+" · Interagir");
+    internal static void InteractionHint(Control marker,Vector2 viewport,bool near)
+    {
+        const string name="HorizonInteractionHint";
+        var hint=marker.GetNodeOrNull<Control>(name);
+        if(!near||!marker.Visible){hint?.Hide();return;}
+        if(hint==null)
+        {
+            hint=new Control{Name=name,MouseFilter=Control.MouseFilterEnum.Ignore,Size=new(236,42),ZIndex=30};
+            var panel=hint;
+            panel.Draw+=()=>DrawBubble(panel,Vector2.Zero,panel.Size.X,GameControls.Label(GameControls.Use)+" · Interagir");
+            marker.AddChild(hint);
+        }
+        // Coordinates in the same HUD surface as the marker.
+        hint.Position=new Vector2((viewport.X-hint.Size.X)/2,viewport.Y-79)-marker.Position;
+        hint.Show();
+    }
+
+    internal static Button ExplorationButton(string text,Rect2 rect,Action? action=null,int font=NativeTypography.Body)
     {
         if(rect==NotebookSlot&&text=="Carnet")
         {
             text+=" · "+GameControls.Label(GameControls.Book);
-            font=18;
+            font=NativeTypography.Body;
         }
         var b=new NativeDialogueButton{Text=text,Position=rect.Position,CustomMinimumSize=rect.Size,
-            Size=rect.Size,CaptionFontSize=font};
+            Size=rect.Size,CaptionFontSize=NativeTypography.FromLegacy(font)};
         if(rect==NotebookSlot||rect==ArtsSlot||rect==MapSlot)
         {
             b.Name=rect==NotebookSlot?"HorizonCarnetAction":rect==ArtsSlot?"HorizonArtsAction":"HorizonMapAction";
             b.MouseFilter=Control.MouseFilterEnum.Ignore;b.FocusMode=Control.FocusModeEnum.None;
         }
-        if(rect==MenuSlot)b.CaptionFontSize=18;
+        if(rect==MenuSlot)b.CaptionFontSize=NativeTypography.Body;
         if(text.Contains("Échap",StringComparison.Ordinal))StyleShortcut(b);
         if(action!=null)b.Pressed+=action;
         return b;
@@ -149,12 +173,12 @@ internal static class NativeUi
     // The Camp's validated painted conversation is the sole dialogue style.
     internal static readonly Rect2 ConversationFrame=new(381,769,910,151);
     internal const float DialogueWidth=775, DialogueInset=34;
-    internal const int DialogueLines=3, DialogueFontSize=17, CharacterRate=47, CinematicCharacterRate=29;
+    internal const int DialogueLines=3, DialogueFontSize=NativeTypography.Body, CharacterRate=47, CinematicCharacterRate=29;
     internal const float DialogueTitleBaseline=30,DialogueDivider=41,DialogueBodyBaseline=63,DialogueLineHeight=22;
-    internal const int DialogueTitleSize=24;
+    internal const int DialogueTitleSize=NativeTypography.Title;
     internal static readonly Rect2 ObservationFrame=new(226,224,1220,475);
     internal const float ObservationInset=42,ObservationWidth=1100;
-    internal const int ObservationFontSize=24;
+    internal const int ObservationFontSize=NativeTypography.Body;
     internal static Rect2 ConversationChoices(Rect2 frame)
     {
         bool observation=frame==ObservationFrame;
@@ -162,14 +186,14 @@ internal static class NativeUi
         return new(frame.Position+new Vector2(inset,frame.Size.Y-(observation?42:35)),
             new Vector2(frame.Size.X-2*inset,observation?34:27));
     }
-    internal static int ConversationChoiceFont(Rect2 frame)=>frame==ObservationFrame?17:15;
+    internal static int ConversationChoiceFont(Rect2 frame)=>frame==ObservationFrame?NativeTypography.Body:NativeTypography.Compact;
     internal static void DrawObservation(CanvasItem canvas,string title,string text,string action)
     {
         canvas.DrawRect(new Rect2(0,0,1672,941),new Color("080b1680"));
         DrawPanel(canvas,ObservationFrame,.98f);
         var at=ObservationFrame.Position+new Vector2(ObservationInset,33);
-        canvas.DrawString(ThemeDB.FallbackFont,at,"OBSERVATION · LECTURE",HorizontalAlignment.Left,ObservationWidth,16,Gold);
-        canvas.DrawString(Veilles.Title,at+new Vector2(0,51),title,HorizontalAlignment.Left,ObservationWidth,42,Gold);
+        canvas.DrawString(ThemeDB.FallbackFont,at,"OBSERVATION · LECTURE",HorizontalAlignment.Left,ObservationWidth,NativeTypography.Compact,Gold);
+        canvas.DrawString(Veilles.Title,at+new Vector2(0,51),title,HorizontalAlignment.Left,ObservationWidth,NativeTypography.Title,Gold);
         canvas.DrawLine(at+new Vector2(0,69),at+new Vector2(ObservationWidth,69),new Color(Gold,.44f),1,true);
         int row=0;
         foreach(var line in text.Split((char)10).Take(DialogueLines))
@@ -201,6 +225,7 @@ internal static class NativeUi
 
     internal static void VerifyConversationContract()
     {
+        NativeTypography.Verify();
         var text=string.Join(" ",Enumerable.Repeat("Un texte ancien, un indice et un témoignage à conserver.",30));
         var pages=Paginate(text).ToArray();
         if(pages.Length<2||string.Join(" ",pages).Replace('\n',' ')!=text||
@@ -221,9 +246,9 @@ internal static class NativeUi
             DialogueBodyBaseline+(DialogueLines-1)*DialogueLineHeight+body.GetDescent(DialogueFontSize)>choices.Position.Y-frame.Position.Y||
             frame.End.Y-choices.End.Y<6||choices.Position.X-frame.Position.X<30)
             throw new InvalidOperationException($"Marges du cadre invalides : titre {title.GetAscent(DialogueTitleSize)}/{title.GetDescent(DialogueTitleSize)}, texte {body.GetAscent(DialogueFontSize)}/{body.GetDescent(DialogueFontSize)}.");
-        // The large reading surface keeps its original typography. A page
-        // produced for the compact dialogue fits at that larger scale, too.
-        if(ObservationFrame!=new Rect2(226,224,1220,475)||ObservationFontSize!=24||
+        // Observation and dialogue use the same body font; the larger reading
+        // surface retains its available space and pagination.
+        if(ObservationFrame!=new Rect2(226,224,1220,475)||ObservationFontSize!=NativeTypography.Body||
             ObservationWidth!=1100||pages.SelectMany(p=>p.Split('\n')).Any(l=>
                 body.GetStringSize(l,HorizontalAlignment.Left,-1,ObservationFontSize).X>ObservationWidth+1))
             throw new InvalidOperationException("La lecture des observations a régressé.");

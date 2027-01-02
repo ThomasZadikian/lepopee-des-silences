@@ -205,7 +205,7 @@ public partial class TempleScene : Node2D
         _prayerReadMarker=ObservationMarker.Create("Observer la statue de la prêtresse",()=>Approach(Target.Prayer));
         _gui.AddChild(_slateReadMarker);_gui.AddChild(_prayerReadMarker);
 
-        _campBubble=ButtonAt(_gui,"Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
+        _campBubble=ButtonAt(_gui,GameControls.Label(GameControls.Use)+" · Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(238, 42), () => Approach(Target.Door));
         _dialog=new NativeConversationOverlay(_viewportSize);
         _dialog.GuiInput+=e=>
@@ -240,16 +240,18 @@ public partial class TempleScene : Node2D
         internal string Objective=>NativeProfile.TempleDepthObjective;
         internal string Notice="";
         internal bool NoticesAllowed;
+        internal bool AnnexNear;
         internal ExplorationVeil VeilTimer=null!;
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
 
             NativeUi.DrawVeilTimer(this,VeilTimer);
+            if(AnnexNear)NativeUi.DrawInteractionHint(this,Size);
             if(NoticesAllowed&&Notice.Length>0)
             {
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
-                DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),Notice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,23,NativeUi.Text);
+                DrawString(ThemeDB.FallbackFont,NativeUi.ExplorationNotification.Position+new Vector2(14,32),Notice,HorizontalAlignment.Left,NativeUi.ExplorationNotification.Size.X-28,NativeTypography.Body,NativeUi.Text);
             }
         }
     }
@@ -620,18 +622,19 @@ public partial class TempleScene : Node2D
         QuestUi.PlaceMarker(_prayerQuestMarker,_world.Transform,markerAnchor,_viewportSize,
             worldFree&&!blessing.PriestessReceived,offset:6);
         ObservationMarker.Place(_slateReadMarker,_world.Transform,_inscription,_viewportSize,
-            worldFree&&blessing.PriestessInscriptionRead,true);
+            worldFree&&blessing.PriestessInscriptionRead,true,near:ContactNear(Target.Inscription));
         ObservationMarker.Place(_prayerReadMarker,_world.Transform,_priestessStand,_viewportSize,
-            worldFree&&blessing.PriestessReceived,true);
+            worldFree&&blessing.PriestessReceived,true,near:ContactNear(Target.Prayer));
 
         PutBubble(_priestessBubble,_priestessStand);
         ObservationMarker.Place(_hearthBubble,_world.Transform,_hearthCenter,_viewportSize,
-            worldFree&&quickTempleArts?.BlocksMovement!=true,NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource));
+            worldFree&&quickTempleArts?.BlocksMovement!=true,NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),near:ContactNear(Target.Hearth));
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
-        _doorBubble.Text = "Passage  ›";
+        _doorBubble.Text = GameControls.Label(GameControls.Use)+" · Passage  ›";
         bool showHud=!_arrived&&!TempleArrivalActive&&_panel==Target.None&&!_hearthTransition;
         _status.NoticesAllowed=worldFree&&quickTempleArts?.BlocksMovement!=true;
+        _status.AnnexNear=_status.NoticesAllowed&&TempleAnnexLinks.Near("temple",_player,Grid)!=null;
         _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
         LayoutTempleFinds();
         RefreshConversation();

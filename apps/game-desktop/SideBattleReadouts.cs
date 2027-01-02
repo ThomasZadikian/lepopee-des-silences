@@ -8,7 +8,7 @@ public partial class SideBattle
     {
         // Knowledge inscriptions are still authoritative effects, and remain in
         // FeedbackTargets and the journal. Only the floating text omits them.
-        internal bool Floats=>EffectKey!=ThomasTalents.Analyzed;
+        internal bool Floats=>EffectKey!=ThomasTalents.Analyzed&&Text!="K.O.";
         // The journal retains the signed, unit-qualified delta. On the actor the
         // damage is simply a red number, healing carries its +, and secondary
         // resources keep their explicit units.
@@ -19,6 +19,15 @@ public partial class SideBattle
     internal readonly record struct ReadoutPlacement(Guid Target,int Index,ImpactLine Line,string Text,
         Rect2 Box,int Size,float Alpha,Vector2 Origin,bool Detached);
     private readonly List<ImpactGroup> readouts=[];
+    private readonly List<TacticalCombatEventDto> pendingFeedbackEvents=[];
+    private readonly Dictionary<Guid,Rect2> pendingFeedbackAnchors=[];
+    private readonly HashSet<Guid> delayedEnemyDeaths=[];
+    private readonly Dictionary<(Guid Target,int Index),Rect2> stillReadoutBoxes=[];
+    private bool feedbackComboContinues;
+    // The engine contact is still applied during the action. Its text only
+    // starts when the entire visual choreography (including the atlas) ended.
+    private float FeedbackStart=>Math.Max(motionDuration,impactShownAt);
+    private float FeedbackAge=>elapsed-FeedbackStart;
     internal static IEnumerable<ImpactLine> ImpactLines(TacticalImpactDto h,bool groupVeil)
     {
         if(h.Dodged){yield return new("Esquive",gold);yield break;}
@@ -57,8 +66,50 @@ public partial class SideBattle
         }).Where(g=>g.Lines.Length>0).ToArray();
     }
     internal static FeedbackTarget[] FloatingFeedbackTargets(TacticalCombatEventDto e)
-        =>FeedbackTargets(e).Select(g=>new FeedbackTarget(g.Id,g.Lines.Where(l=>l.Floats).ToArray()))
-            .Where(g=>g.Lines.Length>0).ToArray();
+        =>FloatingFeedbackTargets([e]);
+
+    internal static FeedbackTarget[] FloatingFeedbackTargets(IEnumerable<TacticalCombatEventDto> events)
+        =>events.SelectMany(FeedbackTargets).GroupBy(g=>g.Id).Select(g=>
+        {
+            // Preserve the approved order: weakness/resistance and critical
+            // labels precede their contextual number, then other results.
+            // Keep every real repeated delta; only semantic labels are deduplicated.
+            var seen=new HashSet<string>(StringComparer.Ordinal);
+            return new FeedbackTarget(g.Key,g.SelectMany(x=>x.Lines)
+                .Where(l=>l.Floats&&(l.Repeatable||seen.Add(l.Text))).ToArray());
+        }).Where(g=>g.Lines.Length>0).ToArray();
+
+    internal static bool ContinuesFeedbackCombo(TacticalCombatEventDto e,TacticalCombatEventDto? next)
+    {
+        if(next==null||e.Kind!=TacticalCombatEventDto.SkillKind||next.Kind!=e.Kind||
+            e.ActorId!=next.ActorId||e.SkillKey!=next.SkillKey)return false;
+        return e.SkillKey=="skill.porteur.rafale"||
+            e.SkillKey==MinaWindTalents.Whirlwind&&e.StrikeNumber>0&&e.StrikeNumber<e.StrikeTotal&&
+            next.StrikeNumber==e.StrikeNumber+1&&next.StrikeTotal==e.StrikeTotal;
+    }
+
+    private void ResetImpactFeedback()
+    {
+        readouts.Clear();
+        pendingFeedbackEvents.Clear();
+        pendingFeedbackAnchors.Clear();
+        delayedEnemyDeaths.Clear();
+        stillReadoutBoxes.Clear();
+        feedbackComboContinues=false;
+    }
+
+    private FeedbackTarget[] PrepareCueFeedback(TacticalCombatEventDto e,TacticalCombatEventDto? following)
+    {
+        if(!feedbackComboContinues)ResetImpactFeedback();
+        pendingFeedbackEvents.Add(e);
+        feedbackComboContinues=ContinuesFeedbackCombo(e,following);
+        // Every intermediate strike is still presented and replayed; only its
+        // text is deferred to the end of the contiguous authored action.
+        if(feedbackComboContinues)return [];
+        var result=FloatingFeedbackTargets(pendingFeedbackEvents);
+        pendingFeedbackEvents.Clear();
+        return result;
+    }
 
     internal static bool SilentTick(TacticalCombatEventDto e)
         =>e.Kind==TacticalCombatEventDto.TickKind&&FeedbackTargets(e).Length==0&&
@@ -79,19 +130,57 @@ public partial class SideBattle
         world.Position+=Offset(id);
         return world;
     }
-    private void LayoutImpactReadouts(TacticalCombatEventDto e)
+    private void CaptureFeedbackAnchors(TacticalCombatEventDto e)
     {
-        readouts.Clear();
-        foreach(var g in FloatingFeedbackTargets(e))
-            readouts.Add(new(g.Id,FeedbackName(g.Id),
-                frames.TryGetValue(g.Id,out var frame)?CurrentReadoutBounds(g.Id,frame):null,g.Lines));
+        foreach(var g in FeedbackTargets(e))
+            if(!delayedEnemyDeaths.Contains(g.Id)&&frames.TryGetValue(g.Id,out var frame))
+                pendingFeedbackAnchors[g.Id]=CurrentReadoutBounds(g.Id,frame);
     }
 
-    // One slot at a time for each recipient; different recipients share the clock
-    // and can report their impacts simultaneously. A label never masks a number
-    // on the same target, nor can a repeated actual delta be lost.
-    internal static int ReadoutIndex(float age,float slot,int count)
-        =>age<0||slot<=0||count<=0||age>=slot*count?-1:Math.Min(count-1,(int)(age/slot));
+    private void LayoutImpactReadouts(TacticalCombatEventDto e)
+        =>LayoutImpactReadouts(FloatingFeedbackTargets(e));
+
+    private void LayoutImpactReadouts(IEnumerable<FeedbackTarget> groups)
+    {
+        readouts.Clear();
+        stillReadoutBoxes.Clear();
+        foreach(var g in groups)
+            readouts.Add(new(g.Id,FeedbackName(g.Id),
+                delayedEnemyDeaths.Contains(g.Id)&&pendingFeedbackAnchors.TryGetValue(g.Id,out var fallen)?fallen:
+                    frames.TryGetValue(g.Id,out var frame)?CurrentReadoutBounds(g.Id,frame):
+                    pendingFeedbackAnchors.TryGetValue(g.Id,out var prior)?prior:null,g.Lines));
+    }
+
+    // Stagger the starts but keep the same lifetime/fade on each line. At most
+    // two lines per target overlap; the alternating sides and collision solver
+    // keep their glyph boxes separate, including reduced-motion mode.
+    internal static IEnumerable<int> ReadoutIndices(float age,float lifetime,float interval,int count)
+    {
+        if(age<0||lifetime<=0||interval<=0||count<=0)yield break;
+        for(int i=0;i<count;i++)
+            if(age>=i*interval&&age<i*interval+lifetime)yield return i;
+    }
+    private float TargetDamageFinishedAt(Guid id)
+    {
+        var g=readouts.FirstOrDefault(x=>x.Target==id);
+        if(g==null||impactHold<=0)return FeedbackStart;
+        var clock=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(x=>x.Lines.Length));
+        // Numbers retain their authoritative sequence; a defeated fighter can
+        // disappear only once its last numerical result has faded.
+        int last=Array.FindLastIndex(g.Lines,l=>l.Repeatable);
+        if(last<0)last=g.Lines.Length-1;
+        return FeedbackStart+clock.Interval*last+clock.Lifetime;
+    }
+
+    private readonly record struct EnemyDeathReadout(float Opacity,bool Releasing);
+    private EnemyDeathReadout EnemyDeathDuringFeedback(Guid id)
+    {
+        if(phase!="action"||!delayedEnemyDeaths.Contains(id))return new(0,false);
+        if(feedbackComboContinues||elapsed<TargetDamageFinishedAt(id))return new(1,false);
+        float release=TargetDamageFinishedAt(id);
+        return new(1-Mathf.SmoothStep(0,BattleMotionTiming.FeedbackFade,elapsed-release),true);
+    }
+
     internal static float ReadoutOpacity(float progress)
         =>Mathf.SmoothStep(0,.12f,progress)*(1-Mathf.SmoothStep(.70f,1,progress));
     internal static Vector2 ReadoutOffset(int index,bool firstIsNumber,float progress,bool still)
@@ -107,22 +196,27 @@ public partial class SideBattle
     private ReadoutPlacement[] PositionImpactReadouts(float age,float hold,bool still)
     {
         if(readouts.Count==0||hold<=0)return [];
-        float slot=hold/readouts.Max(g=>g.Lines.Length);
+        var clock=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>g.Lines.Length));
         // Keep the text in the actual screen, not in the world transform. Use
         // the last known world frame when a lethal impact removed the recipient.
         const float gap=5;
         var safe=new Rect2(9,205,Canvas.X-18,Canvas.Y-205-122);
         var used=new List<Rect2>();
         var output=new List<ReadoutPlacement>();
+        if(still)
+            foreach(var group in readouts)
+            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,group.Lines.Length))
+                if(stillReadoutBoxes.TryGetValue((group.Target,index),out var saved))used.Add(saved.Grow(gap));
         var font=ThemeDB.FallbackFont;
         for(int i=0;i<readouts.Count;i++)
         {
             var g=readouts[i];
-            int index=ReadoutIndex(age,slot,g.Lines.Length);
-            if(index<0)continue;
-            var line=g.Lines[index];
-            float progress=Math.Clamp((age-index*slot)/slot,0,1);
-            if(frames.TryGetValue(g.Target,out var current))
+            if(delayedEnemyDeaths.Contains(g.Target)&&pendingFeedbackAnchors.TryGetValue(g.Target,out var deadAnchor))
+            {
+                g=g with{LastWorldBounds=deadAnchor};
+                readouts[i]=g;
+            }
+            else if(frames.TryGetValue(g.Target,out var current))
             {
                 g=g with{LastWorldBounds=CurrentReadoutBounds(g.Target,current)};
                 readouts[i]=g;
@@ -131,65 +225,76 @@ public partial class SideBattle
             var anchor=g.LastWorldBounds is Rect2 world
                 ?cameraPose*new Vector2(world.GetCenter().X,world.Position.Y)
                 :new Vector2(Canvas.X*(i+1)/(readouts.Count+1),safe.End.Y-18);
-            string text=detached?g.Name+" · "+line.FloatingText:line.FloatingText;
-            var motion=ReadoutOffset(index,g.Lines[0].Repeatable,progress,still);
-            // Real amounts get larger, distinct digits; other messages remain
-            // legible but secondary. Long localized labels never replace digits.
-            int size=line.Repeatable?29:22;
-            float width=font.GetStringSize(text,fontSize:size).X+8;
-            float maxWidth=Math.Min(365,safe.Size.X);
-            if(width>maxWidth)
+            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,g.Lines.Length))
             {
-                size=Math.Max(14,(int)(size*(maxWidth-8)/(width-8)));
-                width=font.GetStringSize(text,fontSize:size).X+8;
-            }
-            width=Math.Min(width,safe.Size.X);
-            var extent=new Vector2(width,font.GetHeight(size)+6);
-            var wanted=anchor+motion-extent*.5f;
-            // Small, bounded lanes prevent a closely spaced multi-target attack
-            // from drawing its simultaneous labels on top of one another.
-            Rect2 Place(Vector2 at)=>new(new Vector2(
-                Math.Clamp(at.X,safe.Position.X,safe.End.X-extent.X),
-                Math.Clamp(at.Y,safe.Position.Y,safe.End.Y-extent.Y)),extent);
-            var box=Place(wanted);
-            float overlap(Rect2 r)=>used.Sum(block=>r.Intersection(block).Area);
-            if(used.Any(r=>r.Intersects(box)))
-            {
-                float best=float.MaxValue;
-                foreach(float dy in new[]{0f,-30f,30f,-60f,60f,-90f,90f})
-                foreach(float dx in new[]{0f,-48f,48f,-96f,96f})
+                var line=g.Lines[index];
+                float progress=Math.Clamp((age-index*clock.Interval)/clock.Lifetime,0,1);
+                string text=detached?g.Name+" · "+line.FloatingText:line.FloatingText;
+                var motion=ReadoutOffset(index,g.Lines[0].Repeatable,progress,still);
+                // Real amounts get larger, distinct digits; other messages remain
+                // legible but secondary. Long localized labels never replace digits.
+                int size=line.Repeatable?29:22;
+                float width=font.GetStringSize(text,fontSize:size).X+8;
+                float maxWidth=Math.Min(365,safe.Size.X);
+                if(width>maxWidth)
                 {
-                    var candidate=Place(wanted+new Vector2(dx,dy));
-                    float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
-                    if(score<best){best=score;box=candidate;}
+                    size=Math.Max(14,(int)(size*(maxWidth-8)/(width-8)));
+                    width=font.GetStringSize(text,fontSize:size).X+8;
                 }
-            }
-            if(used.Any(r=>r.Intersects(box)))
-            {
-                // Very dense ranks: find a genuinely free text-only lane rather
-                // than clipping or paginating a recipient's results.
-                float best=float.MaxValue;
-                var xs=used.SelectMany(r=>new[]{r.Position.X-extent.X-gap,r.End.X+gap})
-                    .Append(wanted.X).Append(safe.Position.X).Append(safe.End.X-extent.X);
-                var ys=used.SelectMany(r=>new[]{r.Position.Y-extent.Y-gap,r.End.Y+gap})
-                    .Append(wanted.Y).Append(safe.Position.Y).Append(safe.End.Y-extent.Y);
-                foreach(float y in ys)foreach(float x in xs)
+                width=Math.Min(width,safe.Size.X);
+                var extent=new Vector2(width,font.GetHeight(size)+6);
+                var wanted=anchor+motion-extent*.5f;
+                // Small, bounded lanes prevent a closely spaced multi-target attack
+                // from drawing its simultaneous labels on top of one another.
+                Rect2 Place(Vector2 at)=>new(new Vector2(
+                    Math.Clamp(at.X,safe.Position.X,safe.End.X-extent.X),
+                    Math.Clamp(at.Y,safe.Position.Y,safe.End.Y-extent.Y)),extent);
+                if(still&&stillReadoutBoxes.TryGetValue((g.Target,index),out var fixedBox))
                 {
-                    var candidate=Place(new Vector2(x,y));
-                    float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
-                    if(score<best){best=score;box=candidate;}
+                    output.Add(new(g.Target,index,line,text,fixedBox,size,ReadoutOpacity(progress),anchor,detached));
+                    continue;
                 }
+                var box=Place(wanted);
+                float overlap(Rect2 r)=>used.Sum(block=>r.Intersection(block).Area);
+                if(used.Any(r=>r.Intersects(box)))
+                {
+                    float best=float.MaxValue;
+                    foreach(float dy in new[]{0f,-30f,30f,-60f,60f,-90f,90f})
+                    foreach(float dx in new[]{0f,-48f,48f,-96f,96f})
+                    {
+                        var candidate=Place(wanted+new Vector2(dx,dy));
+                        float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
+                        if(score<best){best=score;box=candidate;}
+                    }
+                }
+                if(used.Any(r=>r.Intersects(box)))
+                {
+                    // Very dense ranks: find a genuinely free text-only lane rather
+                    // than clipping or paginating a recipient's results.
+                    float best=float.MaxValue;
+                    var xs=used.SelectMany(r=>new[]{r.Position.X-extent.X-gap,r.End.X+gap})
+                        .Append(wanted.X).Append(safe.Position.X).Append(safe.End.X-extent.X);
+                    var ys=used.SelectMany(r=>new[]{r.Position.Y-extent.Y-gap,r.End.Y+gap})
+                        .Append(wanted.Y).Append(safe.Position.Y).Append(safe.End.Y-extent.Y);
+                    foreach(float y in ys)foreach(float x in xs)
+                    {
+                        var candidate=Place(new Vector2(x,y));
+                        float score=overlap(candidate)*10000+candidate.Position.DistanceSquaredTo(wanted);
+                        if(score<best){best=score;box=candidate;}
+                    }
+                }
+                if(still)stillReadoutBoxes[(g.Target,index)]=box;
+                used.Add(box.Grow(gap));
+                output.Add(new(g.Target,index,line,text,box,size,ReadoutOpacity(progress),anchor,detached));
             }
-            used.Add(box.Grow(gap));
-            output.Add(new(g.Target,index,line,text,box,size,ReadoutOpacity(progress),anchor,detached));
         }
         return output.ToArray();
     }
 
     private void DrawImpactReadouts()
     {
-        if(readouts.Count==0||ActionFeedbackAlpha<=.001f)return;
-        float age=Math.Max(0,elapsed-impactShownAt);
+        if(readouts.Count==0||!hit||FeedbackAge<0||ActionFeedbackAlpha<=.001f)return;
+        float age=FeedbackAge;
         var font=ThemeDB.FallbackFont;
         foreach(var r in PositionImpactReadouts(age,impactHold,reduced))
         {

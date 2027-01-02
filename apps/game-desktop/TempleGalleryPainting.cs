@@ -83,7 +83,7 @@ public partial class TempleGallery
         // Anchor to the lower centre of the actual mural, not the player stand.
         var markerAt=new Vector2(paintingSurface.Average(p=>p.X),paintingSurface.Max(p=>p.Y));
         ObservationMarker.Place(paintingBubble,world.Transform,markerAt,viewport,free,
-            NativeProfile.Inventory.Experience.HasDiscovery(NativePrologueInventory.PaintingObservationId),offset:0);
+            NativeProfile.Inventory.Experience.HasDiscovery(NativePrologueInventory.PaintingObservationId),offset:0,near:NearPainting());
     }
     void CompletePaintingObservation()
     {

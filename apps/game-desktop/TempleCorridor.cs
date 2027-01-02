@@ -84,6 +84,8 @@ public partial class TempleCorridor : Node2D
             NativeUi.DrawExplorationTitle(hud,"Corridor des racines");
 
             NativeUi.DrawVeilTimer(hud,veil);
+            if(!arts.BlocksMovement&&(InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid)||InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)))
+                NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());

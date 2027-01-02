@@ -54,14 +54,14 @@ internal sealed partial class NativeManualSaveOverlay : Control
     {
         var label=new Label{Text=text,AutowrapMode=TextServer.AutowrapMode.WordSmart};
         label.AddThemeColorOverride("font_color",gold?NativeUi.Gold:NativeUi.Text);
-        label.AddThemeFontSizeOverride("font_size",font);
+        label.AddThemeFontSizeOverride("font_size",NativeTypography.FromLegacy(font));
         if(heading)label.AddThemeFontOverride("font",Veilles.Title);
         return label;
     }
     Button MakeButton(string label,Action action,bool enabled=true,int height=55)
     {
         var button=new Button{Text=label,Alignment=HorizontalAlignment.Left,CustomMinimumSize=new(0,height),Disabled=!enabled};
-        NativeUi.StyleButton(button);button.AddThemeFontSizeOverride("font_size",22);button.Pressed+=action;return button;
+        NativeUi.StyleButton(button);button.AddThemeFontSizeOverride("font_size",NativeTypography.Body);button.Pressed+=action;return button;
     }
 
     void Reset()

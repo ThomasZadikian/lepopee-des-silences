@@ -28,7 +28,7 @@ internal static class AmbientSpeechBubble
     // zoom. The pointer remains attached to the speaker's head.
     internal static void Draw(CanvasItem canvas,Vector2 head,Vector2 viewport,string text)
     {
-        const int fontSize=19;
+        const int fontSize=NativeTypography.Body;
         const float maxText=345, pad=15, lineHeight=24;
         var font=ThemeDB.FallbackFont;
         var lines=new List<string>();string line="";

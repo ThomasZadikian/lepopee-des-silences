@@ -90,9 +90,12 @@ public partial class SideBattle
         await DrawPage("target");
         if(HorizonRecipients.Count!=view.Enemies.Count)throw new Exception("Analyse doit présenter toutes les cibles avant l'ordre.");
         CommandKey(Key.Enter);FinishReplay();
+        await DrawPage("");
+        if(HorizonModalOpen||!view.Enemies.All(e=>e.CanInspect))
+            throw new Exception("Analyse doit révéler chaque ennemi sans ouvrir automatiquement une fiche.");
+        Profile(view.Enemies.First().Combatant.Id);
         await DrawPage("analysis");
-        if(!HasAtlas || !view.Enemies.All(e=>e.CanInspect))
-            throw new Exception("Analyse n’ouvre pas la fiche révélée.");
+        if(!HasAtlas)throw new Exception("La fiche révélée doit s’ouvrir volontairement.");
         if(view.Enemies.Any(u=>VisibleStatuses(u.Combatant).Any(e=>e.Key==ThomasTalents.Analyzed))||
            statusHits.Any(h=>h.Key==ThomasTalents.Analyzed))
             throw new Exception("Le marqueur de connaissance Analysé ne doit pas être présenté comme un état.");
@@ -149,9 +152,9 @@ public partial class SideBattle
         var statusBadge=statusHits.LastOrDefault(h=>h.Fighter==blindStatus.Id&&h.Key==blindEffect.Key)
             ??throw new Exception($"L’état Cécité ne dispose pas de zone interactive. Disponible : {StatusAvailable}, états : {string.Join(", ",blindStatus.StatusEffects.Select(s=>s.Key))}, zones : {string.Join(", ",statusHits.Select(s=>s.Key))}.");
         ClickCombatPoint(statusBadge.Bounds.GetCenter());
-        if(!StatusOpen||statusFighter!=blindStatus.Id||statusKey!=blindEffect.Key)
-            throw new Exception("Le véritable clic sur l’état n’ouvre pas sa fiche.");
-        await DrawPage("");
+        if(!StatusOpen||inspecting!=blindStatus.Id||horizonDialog?.Tabs.ContainsKey("États")!=true)
+            throw new Exception("Le véritable clic sur l’état n’ouvre pas l’onglet États du dossier.");
+        await DrawPage("inspect");
         if(!StatusDescription(blindEffect).Any(x=>x.Length>20))
             throw new Exception("La fiche d’aveuglement doit utiliser le descriptif commun.");
         CommandKey(Key.Escape);
@@ -187,8 +190,8 @@ public partial class SideBattle
         var earthBadge=statusHits.LastOrDefault(h=>h.Fighter==marked.Id&&h.Key==PorteurEarthTalents.MarkKey)
             ??throw new Exception("La Marque terrestre n'a pas d'icône interactive commune.");
         ClickCombatPoint(earthBadge.Bounds.GetCenter());
-        if(!StatusOpen||statusKey!=PorteurEarthTalents.MarkKey)throw new Exception("Le clic sur le DoT doit ouvrir la fiche.");
-        await DrawPage("");CommandKey(Key.Escape);
+        if(!StatusOpen||inspecting!=marked.Id)throw new Exception("Le clic sur le DoT doit ouvrir le dossier de sa cible, onglet États.");
+        await DrawPage("inspect");CommandKey(Key.Escape);
         GD.Print("PORTEUR_EARTH_NATIVE_ACTION_OK : commande réelle, mur, contact, Protection et compteur DoT interactif.");
         // A fresh disposable Wind loadout for each real command. Each animation
         // is drawn in the native scene before and at authoritative contact.
@@ -220,8 +223,8 @@ public partial class SideBattle
         var bleedBadge=statusHits.LastOrDefault(h=>h.Fighter==bleedTarget.Id&&h.Key==CampaignStatusCatalog.BleedingKey)
             ??throw new Exception("Saignement doit employer le badge DoT commun.");
         ClickCombatPoint(bleedBadge.Bounds.GetCenter());
-        if(!StatusOpen||statusKey!=CampaignStatusCatalog.BleedingKey)throw new Exception("La fiche de Saignement est inaccessible.");
-        await DrawPage("");CommandKey(Key.Escape);
+        if(!StatusOpen||inspecting!=bleedTarget.Id)throw new Exception("La fiche de Saignement est inaccessible.");
+        await DrawPage("inspect");CommandKey(Key.Escape);
         var sweep=await WindCast("Perce-nuit",PorteurInnate.Key);
         if(!IsSweepingPerce(sweep)||sweep.ThreatenedTargetIds?.Count!=3||sweep.Impacts.Any(i=>i.CombatantId==sweep.ActorId&&i.VitalityDelta<0))
             throw new Exception("Vent embrasé doit frapper tous les ennemis sans soin du Porteur.");
@@ -302,12 +305,33 @@ public partial class SideBattle
         CommandKey(Key.Enter);if(panel=="target")CommandKey(Key.Enter);
         for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind);j++)Next();
         int resolvedStrikes=0;
+        var whirlwindCues=new List<TacticalCombatEventDto>();
         while(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind)
         {
             if(cue.StrikeNumber!=++resolvedStrikes||cue.StrikeTotal is <2 or >4||cue.ThreatenedTargetIds?.Count!=3)
                 throw new Exception("Prison de vent : impacts et cibles autoritaires attendus.");
+            whirlwindCues.Add(cue);
+            bool more=cue.StrikeNumber<cue.StrikeTotal;
             AdvanceReplayTime(contactAt*.65f);await DrawPage("");
-            AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");Next();
+            AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
+            if(more)
+            {
+                if(!feedbackComboContinues||impactHold!=0||readouts.Count!=0||buttons.Count!=0)
+                    throw new Exception("Tourbillon : aucune lecture ne doit interrompre une frappe intermédiaire.");
+            }
+            else
+            {
+                var want=FloatingFeedbackTargets(whirlwindCues);
+                if(feedbackComboContinues||want.Length!=readouts.Count||want.Any(g=>
+                    !readouts.Single(r=>r.Target==g.Id).Lines.SequenceEqual(g.Lines))||
+                    PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0)
+                    throw new Exception("Tourbillon : la dernière frappe doit rassembler tous les vrais dégâts, sans les afficher avant la fin du geste.");
+                AdvanceReplayTime(FeedbackStart-elapsed+.35f);
+                if(PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length==0||buttons.Count!=0)
+                    throw new Exception("Tourbillon : lecture attendue après la dernière animation.");
+                await DrawPage("");
+            }
+            Next();
         }
         if(resolvedStrikes is <2 or >4)throw new Exception("Prison de vent : deux à quatre vraies frappes attendues.");
         FinishReplay();
@@ -570,32 +594,39 @@ public partial class SideBattle
         var savedCamera=cameraPose;
         try
         {
-            // Different target sequences start together. Within a sequence every
-            // actual amount and each unique effect get their own readable slot.
+            // Every target begins together after the motion. Faster stagger
+            // overlaps two adjacent elements but does not reduce their lifetime.
             LayoutImpactReadouts(mixed);
             float hold=BattleMotionTiming.Present(mixed,0,false).ImpactHold;
-            float slot=hold/readouts.Max(g=>g.Lines.Length);
+            var schedule=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>g.Lines.Length));
             var expected=FloatingFeedbackTargets(mixed).Single(g=>g.Id==enemy.Id).Lines;
             for(int i=0;i<expected.Length;i++)
             {
-                var current=PositionImpactReadouts((i+.35f)*slot,hold,false);
-                var actual=current.Single(r=>r.Target==enemy.Id);
-                if(actual.Index!=i||actual.Line!=expected[i]||actual.Text!=expected[i].FloatingText||actual.Alpha<.98f||
-                    current.Count(r=>r.Target==enemy.Id)!=1||
-                    i==0&&current.Length!=2)
-                    throw new Exception("Chaque cible doit lire ses résultats dans l'ordre, un à un et en parallèle des autres.");
+                var current=PositionImpactReadouts(i*schedule.Interval+.35f*schedule.Lifetime,hold,false);
+                var actual=current.Single(r=>r.Target==enemy.Id&&r.Index==i);
+                int active=current.Count(r=>r.Target==enemy.Id);
+                if(actual.Line!=expected[i]||actual.Text!=expected[i].FloatingText||actual.Alpha<.98f||
+                    active!=(i==0?1:2)||i==0&&current.Length!=2||
+                    current.SelectMany((g,j)=>current.Skip(j+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
+                    throw new Exception("Le retour par cible doit garder l'ordre et la lecture entière avec des débuts rapprochés, en parallèle.");
             }
             if(!expected.Take(3).Select(l=>l.FloatingText).SequenceEqual(["Faible","✦ Coup critique","21"])||
                 heal.VitalityDelta!=-21||ImpactLines(heal,false).Single().FloatingText!="+21"||
                 ImpactLines(guarded,false).Single().FloatingText!="21 absorbés"||
                 ImpactLines(knowledge.Impacts.Single(),false).Single(l=>l.Text.Contains("PM")).FloatingText!="+5 PM"||
+                PositionImpactReadouts(-.01f,hold,false).Length!=0||
                 PositionImpactReadouts(hold+.01f,hold,false).Length!=0||
+                Math.Abs(schedule.Lifetime-.92f)>.001f||schedule.Interval>=schedule.Lifetime||
                 ReadoutOpacity(0)!=0||ReadoutOpacity(.35f)<.98f||ReadoutOpacity(1)!=0||
                 ReadoutOffset(0,false,0,false).X>=0||ReadoutOffset(1,false,0,false).X<=0||
                 ReadoutOffset(0,true,0,false).X<=0||
                 ReadoutOffset(0,false,0,false).DistanceTo(ReadoutOffset(0,false,1,false)) is <60 or >80||
                 ReadoutOffset(0,false,0,true)!=ReadoutOffset(0,false,1,true))
-                throw new Exception("Arc, alternance, fondu et mouvement réduit des impacts incorrects.");
+                throw new Exception("Durée intacte, arc, alternance, fondu et mouvement réduit des impacts incorrects.");
+            // The second label stays absolutely still after the first fades.
+            var stillDuring=PositionImpactReadouts(.75f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==1);
+            var stillAfter=PositionImpactReadouts(1.05f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==1);
+            if(stillDuring.Box!=stillAfter.Box)throw new Exception("Une ligne en mouvement réduit ne doit pas sauter après le fondu de la précédente.");
             // Even five concurrent targets (including absent recipients) remain
             // readable in screen coordinates at all supported camera zooms.
             var layout=tick with{Impacts=[..grouped.Select(g=>new TacticalImpactDto(g.Id,21,false)),
@@ -611,9 +642,12 @@ public partial class SideBattle
                     simultaneous.SelectMany((g,i)=>simultaneous.Skip(i+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
                     throw new Exception("Les impacts simultanés ne doivent pas se superposer ni sortir de l'écran.");
             }
-            // A K.O. may remove the current sprite frame, never its final
-            // damage/K.O. text: retain its last world anchor, without a card.
+            // K.O. remains an authoritative journal event, not a floating
+            // label. If the projection is gone, retain the last real anchor.
             var lethal=tick with{Impacts=[landed with{Defeated=true}]};
+            if(!FeedbackTargets(lethal).Single().Lines.Any(l=>l.Text=="K.O.")||
+                FloatingFeedbackTargets(lethal).Single().Lines.Any(l=>l.Text=="K.O."))
+                throw new Exception("Le K.O. doit rester dans le journal uniquement.");
             LayoutImpactReadouts(lethal);
             var frame=frames[enemy.Id];frames.Remove(enemy.Id);
             try
@@ -621,11 +655,19 @@ public partial class SideBattle
                 float lethalHold=BattleMotionTiming.Present(lethal,0,false).ImpactHold;
                 var first=PositionImpactReadouts(lethalHold*.20f,lethalHold,false).Single();
                 var last=PositionImpactReadouts(lethalHold*.70f,lethalHold,false).Single();
-                if(first.Detached||last.Detached||first.Text!="21"||first.Line.Text!="-21 PV"||last.Text!="K.O."||
+                if(first.Detached||last.Detached||first.Text!="21"||first.Line.Text!="-21 PV"||last.Text!="21"||
                     first.Origin!=last.Origin)
-                    throw new Exception("Le dernier impact et le K.O. doivent survivre à la disparition du sprite.");
+                    throw new Exception("Le dernier impact doit survivre à la disparition de son cadre.");
             }
             finally{frames[enemy.Id]=frame;}
+            var strike1=TacticalCombatEventDto.Skill(enemy.Id,"Mina",MinaWindTalents.Whirlwind,"Tourbillon",
+                enemy.Id,[landed with{Effectiveness="Weak",VitalityDelta=11}]) with{StrikeNumber=1,StrikeTotal=2};
+            var strike2=strike1 with{StrikeNumber=2,Impacts=[landed with{VitalityDelta=7,Defeated=true}]};
+            var combo=FloatingFeedbackTargets([strike1,strike2]).Single().Lines;
+            if(!ContinuesFeedbackCombo(strike1,strike2)||ContinuesFeedbackCombo(strike2,strike1)||
+                BattleMotionTiming.Present(strike1,0,false,true,[]).ImpactHold!=0||
+                !combo.Select(l=>l.FloatingText).SequenceEqual(["Faible","11","7"]))
+                throw new Exception("Les deux frappes d'un même geste doivent garder tous leurs dégâts réels, sans K.O. ni lecture intermédiaire.");
         }
         finally{cameraPose=savedCamera;readouts.Clear();}
         int journalBefore=journal.Count,queueBefore=queue.Count;
@@ -634,7 +676,7 @@ public partial class SideBattle
         ReplayQuietSnapshots();
         if(queue.Count!=0||journal.Count!=journalBefore||phase!=original)
             throw new Exception("Un snapshot d'état ne doit déclencher ni bandeau ni journal.");
-        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : texte seul, dégâts réels, files parallèles par cible, mouvement réduit, fondu, caméra et K.O.");
+        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : texte après geste, ordonnancement réel, cadence rapprochée, mouvement réduit, fondu et K.O. uniquement au journal.");
         GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde ; chiffres d’impact rétablis, prévision flottante masquée.");
     }
 
@@ -1073,6 +1115,9 @@ public partial class SideBattle
                 throw new Exception("Un allié K.O. ne doit pas recevoir un halo de soin.");
             Browse("");Press("Attaque");Choose(selection!.Targets.First());Drain();
             Reset("dummy-deni-4");Drain();
+            var dossierRun=((SideBattleSession)session).Run;
+            dossierRun.LearnAnalyzedEnemy(view.Enemies.First().Combatant.SourceDefinitionKey);
+            session=new SideBattleSession(dossierRun);Sync();Browse("");
             inspecting=view.Enemies.First().Combatant.Id;Browse("inspect");
             if(!HorizonModalOpen||horizonLayer?.Layer!=100||horizonDialog?.Tabs.ContainsKey("Talents")!=true||buttons.Any(b=>b.Text=="Attaque"))
                 throw new Exception("Le dossier doit être modal, au-dessus du combat et bloquer ses commandes.");
@@ -1161,7 +1206,13 @@ public partial class SideBattle
         AdvanceReplayTime(.05f); // Cross contact on a late frame.
         if(!hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=beforeGuard)
             throw new Exception("Le résultat réel doit être appliqué au contact.");
-        AdvanceReplayTime(impactHold-.04f);
+        if(FeedbackAge>=0||PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0)
+            throw new Exception("Le contact a appliqué le résultat mais le texte ne doit pas précéder la fin du geste.");
+        AdvanceReplayTime(FeedbackStart-elapsed+impactHold*.35f);
+        if(PositionImpactReadouts(FeedbackAge,impactHold,reduced).Single().Alpha<.98f||
+            ActionFeedbackAlpha<.99f||cue!=attackCue||buttons.Count!=0)
+            throw new Exception("Le résultat doit être pleinement lisible après l'animation entière, sans commandes.");
+        AdvanceReplayTime(FeedbackStart+impactHold-.04f-elapsed);
         if(ActionFeedbackAlpha<.99f||readouts.Count==0||cue!=attackCue||buttons.Count!=0)
             throw new Exception("Le résultat a disparu avant la fin du temps de lecture.");
         AdvanceReplayTime(feedbackUntil+recoveryTime*.5f-elapsed);
@@ -1233,6 +1284,9 @@ public partial class SideBattle
         Enqueue(itemEvents);panel="";selection=null;Next();Drain();
         if(view.RoundNumber!=4||!view.Enemies.Single().CanInspect||TutorialAction!=ClearingEncounter.InspectAction)
             throw new Exception("Le loup doit être analysé au quatrième tour.");
+        if(HorizonModalOpen||panel!=""||profileLesson>=0||
+            !buttons.Any(b=>b.Text.Contains("Fiches")&&!b.Disabled)||!TutorialInstruction().Contains("Clique"))
+            throw new Exception("L’analyse guidée doit attendre le clic volontaire du joueur.");
         try { session.Send(new(TacticalBasicAttack.Key,heroId,wolfId)).GetAwaiter().GetResult(); throw new Exception("Analyse ignorée."); }
         catch(ConflictException) { }
         ClickCombatPoint(labels[wolfId].GetCenter());
@@ -1240,7 +1294,7 @@ public partial class SideBattle
             throw new Exception("Le clic réel doit ouvrir la fiche analysée du loup.");
         GD.Print("CLEARING_POINTER_TARGET_OK");
         if(!HorizonModalOpen||horizonDialog==null||horizonDialog.GetParent()!=horizonLayer||horizonLayer?.Layer!=100||
-           horizonDialog.Tabs.Count!=3||!horizonDialog.CloseButton.Disabled)
+           horizonDialog.Tabs.Count!=4||!horizonDialog.Tabs.ContainsKey("États")||!horizonDialog.CloseButton.Disabled)
             throw new Exception("Le dossier guidé doit utiliser le même composant Horizon modal.");
         var lessons=guideLessons;
         if(profileLesson!=0||lessons.Length<10||!lessons.Any(r=>r.Key=="talents")||lessons.Any(r=>string.IsNullOrEmpty(r.Explanation)))
@@ -1322,7 +1376,36 @@ public partial class SideBattle
         if(TutorialFocusButton()?.Text.StartsWith("Talents")!=true)throw new Exception("La technique à distance doit être suggérée.");
         Press("Talents");Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Perce-nuit doit atteindre le loup à l’arrière.");
-        Choose(wolfId);Drain();
+        Choose(wolfId);
+        if(phase!="action"||cue?.SkillKey!=PorteurInnate.Key||
+            !cue.Impacts.Any(i=>i.CombatantId==wolfId&&i.Defeated))
+            throw new Exception("Le dernier Perce-nuit doit livrer l'impact létal faisant foi.");
+        AdvanceReplayTime(contactAt-elapsed+.02f);
+        if(life[wolfId]!=0||!hit||EnemyDeathDuringFeedback(wolfId)!=new EnemyDeathReadout(1,false)||
+            PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0||buttons.Count!=0)
+            throw new Exception("La mort moteur doit être effective au contact, mais la silhouette attendre sans texte prématuré.");
+        float deathRelease=TargetDamageFinishedAt(wolfId);
+        var lethalGroup=readouts.Single(g=>g.Target==wolfId);
+        int finalNumber=Array.FindLastIndex(lethalGroup.Lines,l=>l.Repeatable);
+        var lethalSchedule=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(g=>g.Lines.Length));
+        if(finalNumber<0||Math.Abs(deathRelease-(FeedbackStart+finalNumber*lethalSchedule.Interval+lethalSchedule.Lifetime))>.001f)
+            throw new Exception("Le dernier impact létal doit posséder son propre créneau de lecture avant la disparition.");
+        // Faible et Critique may precede the real amount. Sample the number's
+        // actual slot, not a fraction of the full multi-label sequence.
+        float numberAge=finalNumber*lethalSchedule.Interval+.35f*lethalSchedule.Lifetime;
+        AdvanceReplayTime(FeedbackStart+numberAge-elapsed);
+        var duringDeath=EnemyDeathDuringFeedback(wolfId);
+        var damageReadouts=PositionImpactReadouts(FeedbackAge,impactHold,reduced);
+        if(duringDeath!=new EnemyDeathReadout(1,false)||
+            !damageReadouts.Any(r=>r.Target==wolfId&&r.Index==finalNumber&&r.Line==lethalGroup.Lines[finalNumber]&&r.Alpha>.98f)||
+            readouts.SelectMany(r=>r.Lines).Any(l=>l.Text=="K.O."))
+            throw new Exception($"Le loup doit rester intégralement visible pendant ses dégâts, sans texte K.O. : animation={motionDuration:F3}, âge={FeedbackAge:F3}, fin={deathRelease:F3}, opacité={duringDeath.Opacity:F3}, {string.Join(" | ",damageReadouts.Select(r=>$"{r.Index}:{r.Text}={r.Alpha:F2}"))}.");
+        AdvanceReplayTime(deathRelease-elapsed+BattleMotionTiming.FeedbackFade*.35f);
+        var released=EnemyDeathDuringFeedback(wolfId);
+        if(!released.Releasing||released.Opacity<=0||released.Opacity>=1||buttons.Count!=0)
+            throw new Exception("La disparition doit démarrer uniquement après le dernier chiffre de dégâts.");
+        GD.Print("BATTLE_FEEDBACK_DELAYED_DEATH_OK : mort réelle au contact, animation entière, dégâts, disparition.");
+        Drain();
         if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
             throw new Exception("Le dernier Perce-nuit doit gagner réellement le combat au cinquième tour.");
         GD.Print("CLEARING_RANK_RANGE_VICTORY_OK");
@@ -1514,8 +1597,17 @@ public partial class SideBattle
         var scan=native.Send(new(CombatArts.AnalyseSkill,satyr.Id.Value,foe.Id.Value)).GetAwaiter().GetResult();
         paint.Prepare(scan.Events.First(e=>e.SkillKey==CombatArts.AnalyseSkill),Tex);
         if(!paint.TrackIds(foe.Id.Value).Contains("scan"))throw new Exception("Lecture sans inscription.");
-        if(satyr.Mana!=20||!run.KnowsAnalyzedEnemy(foe.SourceDefinitionKey)||!inventory.KnownAnalyzedEnemyKeys.Contains(foe.SourceDefinitionKey))
-            throw new Exception("Analyse : connaissance permanente non conservée.");
+        var scannedEnemies=battle.Enemies.Where(e=>!e.IsDefeated).ToArray();
+        if(satyr.Mana!=20||scan.Events.First(e=>e.SkillKey==CombatArts.AnalyseSkill).ThreatenedTargetIds?.ToHashSet().SetEquals(scannedEnemies.Select(e=>e.Id.Value))!=true||
+            scannedEnemies.Any(e=>!run.KnowsAnalyzedEnemy(e.SourceDefinitionKey)||!inventory.KnownAnalyzedEnemyKeys.Contains(e.SourceDefinitionKey)))
+            throw new Exception("Analyse : connaissance permanente de toutes les cibles non conservée.");
+        // Nouveau combat avec de nouvelles instances, issu de l’inventaire sérialisable :
+        // la lecture dépend de la définition et non de l’instance ou d’un état actif.
+        var restored=NativePrologueInventory.Restore(inventory.Export());
+        var restoredAnalysisSession=SideBattleSession.StartScenario(BattleCharsetReference.Start("Vérification mémoire Analyse",now),restored);
+        if(restoredAnalysisSession.View.Enemies.Any(e=>!e.CanInspect)||!scannedEnemies.All(e=>restored.KnownAnalyzedEnemyKeys.Contains(e.SourceDefinitionKey)))
+            throw new Exception("Analyse : le bestiaire restauré doit révéler les mêmes espèces au combat suivant.");
+        GD.Print("ANALYSE_ALL_LIVING_PERMANENT_OK");
         hero.DebugSetVitals(hero.MaxVitality-20,0);
         hero.ApplyStatusEffect(Leds.GameEngine.Domain.Combats.StatusEffects.CombatStatusEffect.Create(
             "test.art.silence","Silence",Leds.GameEngine.Domain.Combats.StatusEffects.StatusEffectKind.Silence,

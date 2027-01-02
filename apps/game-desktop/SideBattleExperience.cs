@@ -4,7 +4,7 @@ using Leds.GameEngine.Application.Runs;
 
 public partial class SideBattle
 {
-    sealed record VictoryLine(ExperienceGain Gain,string Name,Texture2D Portrait);
+    sealed record VictoryLine(ExperienceGain Gain,string Name,Texture2D Portrait,VictoryRecovery Recovery);
     static readonly string[] NotebookOrder=["character.player.self","character.mane","character.thomas","character.mina"];
     VictoryLine[] victory=[];
     bool gainDetails;
@@ -21,7 +21,7 @@ public partial class SideBattle
             var ally=view.Allies.First(a=>CharacterArts.CanonicalOwner(a.Combatant.SourceDefinitionKey)==g.Owner).Combatant;
             var id=seats.First(s=>s.Id==ally.Id).Figure.Replace("-canon","");
             string name=id=="porteur"?ally.DisplayName:ally.DisplayName.Split(' ')[0];
-            return new VictoryLine(g,name,Tex($"hero-portraits/{id}-face.webp"));
+            return new VictoryLine(g,name,Tex($"hero-portraits/{id}-face.webp"),story.PreviewRecovery(stage,ally));
         }).ToArray();
     }
 
@@ -85,7 +85,7 @@ public partial class SideBattle
                 b.DrawRect(frame,new Color("110e21c0"));
                 b.DrawRect(frame,new Color(gold,.77f),false,1,true);
                 b.DrawString(ThemeDB.FallbackFont,new(7,30),key,HorizontalAlignment.Center,width,NativeUi.ShortcutFontSize,NativeUi.ShortcutInk);
-                b.DrawString(ThemeDB.FallbackFont,new(width+22,30),label,HorizontalAlignment.Left,254-width,18,ink);
+                b.DrawString(ThemeDB.FallbackFont,new(width+22,30),label,HorizontalAlignment.Left,254-width,NativeTypography.Body,ink);
             };
         }
         Keycap("Tab",gainDetails?"Retour aux gains":"Détail des gains",ToggleGains,751);
@@ -121,7 +121,36 @@ public partial class SideBattle
             var (art,dest,source)=FigurePose(seat,new Rect2(p.X-72,p.Y-h,144,h));
             DrawContactShadow(p,130);
             DrawTextureRectRegion(art,dest,source!.Value);
+            var owner=CharacterArts.CanonicalOwner(view.Allies.First(a=>a.Combatant.Id==seat.Id).Combatant.SourceDefinitionKey);
+            if(victory.FirstOrDefault(v=>v.Gain.Owner==owner) is {} v)
+                DrawVictoryRecovery(v.Recovery,p-new Vector2(0,h*.75f));
         }
+    }
+
+    // Actual capped deltas, with the generic painted recovery stars, not a second heal.
+    void DrawVictoryRecovery(VictoryRecovery gain,Vector2 center)
+    {
+        float age=elapsed-.8f;
+        const float span=2.0f;
+        if(age<0||age>=span||(gain.Health==0&&gain.Mana==0))return;
+        float alpha=Mathf.Clamp((span-age)/.40f,0,1);
+        int frame=reduced?ResourceRestorationVisuals.StillFrame:Math.Clamp((int)(age*ResourceRestorationVisuals.Fps),0,ResourceRestorationVisuals.Frames-1);
+        float drift=reduced?0:age*28;
+        void Draw(int amount,string module,Color tint,float side,string suffix)
+        {
+            if(amount==0)return;
+            var at=center+new Vector2(side*34,-drift);
+            if(age<ResourceRestorationVisuals.Frames/(float)ResourceRestorationVisuals.Fps)
+                DrawTextureRectRegion(Tex($"combat-fx/png/{module}.png"),
+                    new Rect2(at-new Vector2(55,55),new Vector2(110,110)),ResourceRestorationVisuals.Frame(frame),new Color(1,1,1,alpha));
+            var value=$"+{amount} {suffix}";
+            var font=ThemeDB.FallbackFont;
+            var baseline=at+new Vector2(-font.GetStringSize(value,HorizontalAlignment.Left,-1,22).X/2,-27);
+            DrawStringOutline(font,baseline,value,HorizontalAlignment.Left,-1,22,3,new Color(.06f,.04f,.10f,alpha));
+            DrawString(font,baseline,value,HorizontalAlignment.Left,-1,22,new Color(tint,alpha));
+        }
+        Draw(gain.Health,ResourceRestorationVisuals.Health,new Color("9cea92"),gain.Mana>0?-1:0,"PV");
+        Draw(gain.Mana,ResourceRestorationVisuals.Mana,new Color("a6cfff"),gain.Health>0?1:0,"PM");
     }
 
     void DrawVictory()
@@ -141,11 +170,11 @@ public partial class SideBattle
         var region=stage switch{BattleStage.Marsh=>"M A R É C A G E",BattleStage.Clearing=>"C L A I R I È R E",BattleStage.GrottoEncounter=>"G R O T T E",BattleStage.AnnexEncounter=>"A N N E X E",_=>"F O L I E"};
         var foe=seats.FirstOrDefault(s=>s.Boss)??seats.First(s=>!s.Ally);
         string name=view.Enemies.Count>1?(stage==BattleStage.AnnexEncounter?roomName:"Chambre de la Folie"):view.Enemies.First(e=>e.Combatant.Id==foe.Id).Combatant.DisplayName;
-        LabelAt(region,52,159,18,white,540,true);
+        LabelAt(region,52,159,NativeTypography.Body,white,540,true);
         ExperienceInk.Ornament(this,new(322,213),181,leaf);
-        LabelAt("Victoire",52,321,113,leaf,540,true,true);
-        if(stage==BattleStage.Marsh)LabelAt("Plaque souple  ·  Poignet",52,432,24,leaf,540,true);
-        LabelAt(name,52,373,38,white,540,true,true);
+        DrawString(serif,new(52,321),"Victoire",HorizontalAlignment.Center,540,113,leaf);
+        if(stage==BattleStage.Marsh)LabelAt("Plaque souple  ·  Poignet",52,432,NativeTypography.Section,leaf,540,true);
+        LabelAt(name,52,373,NativeTypography.Title,white,540,true,true);
         DrawRect(new(634,39,972,861),new Color(.063f,.055f,.13f,.77f*a));
         DrawRect(new(650,55,940,829),new Color(.08f,.066f,.14f,.38f*a));
         DrawRect(new(645,49,949,841),new Color(leaf,.55f*a),false,1,true);
@@ -156,7 +185,7 @@ public partial class SideBattle
             ExperienceInk.Star(this,corner+new Vector2(16*sign,16),7,leaf);
             ExperienceInk.Star(this,corner+new Vector2(54*sign,0),5,leaf);
         }
-        LabelAt(gainDetails?"Détail des gains":"Expérience",669,143,68,white,900,true,true);
+        LabelAt(gainDetails?"Détail des gains":"Expérience",669,143,NativeTypography.Title,white,900,true,true);
         ExperienceInk.Ornament(this,new(1119,180),359,leaf);
         ExperienceInk.Ornament(this,new(1119,889),343,leaf);
         for(int i=0;i<victory.Length;i++)VictoryRow(victory[i],i,228+72*(4-victory.Length)+144*i);
@@ -181,14 +210,14 @@ public partial class SideBattle
         DrawColoredPolygon(points,new Color(1,1,1,alpha),uv,row.Portrait);
         foreach(int radius in new[]{50,54})DrawArc(p,radius,0,Mathf.Tau,65,leaf,1,true);
         for(int j=0;j<4;j++)ExperienceInk.Star(this,p+Vector2.FromAngle(j*Mathf.Pi/2)*54,4,leaf);
-        LabelAt(row.Name,874,y+34,39,white,390,false,true);
-        DrawString(serif,new(1270,y+34),$"+{ExperienceInk.Number(g.Amount)} XP",HorizontalAlignment.Right,225,38,leaf);
+        LabelAt(row.Name,874,y+34,NativeTypography.Title,white,390,false,true);
+        DrawString(serif,new(1270,y+34),$"+{ExperienceInk.Number(g.Amount)} XP",HorizontalAlignment.Right,225,NativeTypography.Title,leaf);
         int earned=g.After.Completed-g.Before.Completed;
         var note=earned>0?$"+{earned} point{(earned>1?"s":"")} de talent":$"Contribution   +{g.BonusPercent} %";
         if(gainDetails)
         {
-            LabelAt($"Combat   {g.BaseAmount} XP     ·     Contribution   +{g.BonusPercent} %   (+{g.Amount-g.BaseAmount} XP)",875,y+70,19,white,620);
-            LabelAt($"Total   {ExperienceInk.Number(g.After.Total)} XP     ·     Points disponibles   {g.After.Available}",875,y+100,18,leaf,620);
+            LabelAt($"Combat   {g.BaseAmount} XP     ·     Contribution   +{g.BonusPercent} %   (+{g.Amount-g.BaseAmount} XP)",875,y+70,NativeTypography.Body,white,620);
+            LabelAt($"Total   {ExperienceInk.Number(g.After.Total)} XP     ·     Points disponibles   {g.After.Available}",875,y+100,NativeTypography.Compact,leaf,620);
         }
         else
         {
@@ -197,8 +226,8 @@ public partial class SideBattle
             float next=g.NextCost is int n?(float)g.After.Remainder/n:1;
             float fill=earned==0?Mathf.Lerp(prior,next,t):t<.55f?Mathf.Lerp(prior,1,t/.55f):next*(t-.55f)/.45f;
             ExperienceInk.Thread(this,new(875,y+59),620,earned>0&&t>=.55f?0:prior,fill,alpha);
-            LabelAt(note,875,y+96,18,earned>0?leaf:white,333);
-            DrawString(ThemeDB.FallbackFont,new(1210,y+96),ExperienceInk.Balance(g.After.Remainder,g.NextCost),HorizontalAlignment.Right,285,19,white);
+            LabelAt(note,875,y+96,NativeTypography.Body,earned>0?leaf:white,333);
+            DrawString(ThemeDB.FallbackFont,new(1210,y+96),ExperienceInk.Balance(g.After.Remainder,g.NextCost),HorizontalAlignment.Right,285,NativeTypography.Body,white);
         }
         DrawLine(new(738,y+122),new(1496,y+122),new Color(gold,.32f*alpha));
     }

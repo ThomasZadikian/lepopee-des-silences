@@ -30,8 +30,7 @@ public partial class SideBattle
     private void CloseHorizonModal()
     {
         if(profileLesson>=0)return;
-        if(StatusOpen){CloseStatus();return;}
-        horizonTab="Essentiel";
+        statusRevealKey=null;horizonTab="Essentiel";
         if(horizonReturn is {} previous)
         {
             horizonReturn=null;panel=previous.Panel;hint=previous.Hint;selection=previous.Selection;keyboardTarget=previous.Keyboard;page=previous.Page;itemCursor=previous.ItemCursor;
@@ -50,10 +49,10 @@ public partial class SideBattle
         if(e is InputEventKey{Pressed:true,Echo:false} k)
         {
             if(k.Keycode is Key.Escape or Key.I){CloseHorizonModal();return true;}
-            if(panel is "analysis" or "inspect" && !StatusOpen)
+            if(panel is "analysis" or "inspect")
             {
                 if(k.Keycode is Key.Left or Key.Right){Profile(inspecting,k.Keycode==Key.Right?1:-1);return true;}
-                if(k.Keycode is Key.Enter or Key.KpEnter && horizonTab!="Talents") {horizonTab="Talents";Controls();return true;}
+                if(k.Keycode is Key.Enter or Key.KpEnter && horizonTab is not ("Talents" or "États")&&horizonDialog!.Tabs.ContainsKey("Talents")) {horizonTab="Talents";Controls();return true;}
             }
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Right})CloseHorizonModal();
@@ -66,22 +65,32 @@ public partial class SideBattle
         bool guided=inspect&&profileLesson>=0;
         if(guided)horizonTab=CurrentLesson?.Tab??"Essentiel";
         bool report=panel is "journal" or "meter" or "menu";
-        if(!StatusOpen&&!inspect&&!report){HideHorizonModal();return false;}
+        if(!inspect&&!report){HideHorizonModal();return false;}
         HideHorizonModal();
-        if(StatusOpen&&StatusOwner is {} owner)
-        {
-            var seat=seats.FirstOrDefault(x=>x.Id==owner.Id);var face=seat==null?null:Tex(PortraitPath(seat,false));
-            var dialog=new HorizonDialog();dialog.Build("ÉTATS EN COURS",owner.DisplayName,$"{VisibleStatuses(owner).Length} états actifs",face,serif,[],"",_=>{},CloseHorizonModal);
-            Control? selected=null;foreach(var e in HorizonOrdered(owner)){var row=dialog.Talent(e.DisplayName,HorizonBeneficial(e)?"BONUS":"ALTÉRATION",$"×{Math.Max(1,e.Stacks)} · {StatusDuration(e)}",string.Join("\n",StatusDescription(e)),HorizonStatusIcon(e),e.Key==statusKey);if(e.Key==statusKey)selected=row;}
-            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();if(selected!=null)dialog.Reveal(selected);return true;
-        }
         if(inspect&&roster.FirstOrDefault(u=>u.Combatant.Id==inspecting) is {} unit)
         {
             var c=unit.Combatant;bool player=c.Side=="Player",known=player||Readable(unit);
             var seat=seats.FirstOrDefault(x=>x.Id==c.Id);var picture=seat==null?null:Tex(PortraitPath(seat,false));
             var dialog=new HorizonDialog();string sub=known?$"Niveau {unit.Level??1} · {RarityFrench(c.Rarity)} · {BattleDossierPanel.Register(c.NaturalEmotionalRegister)} · {Rank(unit.Rank)}":"Analyse requise";
-            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,known?["Essentiel","Statistiques","Talents"]:[],horizonTab,tab=>{if(guided)return;horizonTab=tab;Controls();},CloseHorizonModal);
-            if(!known)dialog.Line("Les statistiques, affinités et talents seront révélés après Analyse de Satyr.",HorizonLayout.Muted);
+            string[] tabs=known?["Essentiel","Statistiques","Talents","États"]:["Essentiel","États"];
+            if(!tabs.Contains(horizonTab))horizonTab="Essentiel";
+            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,tabs,horizonTab,tab=>{if(guided)return;statusRevealKey=null;horizonTab=tab;Controls();},CloseHorizonModal);
+            Control? reveal=null;
+            // Statuses are visible evidence in battle, regardless of what the
+            // bestiary knows about this species. Reading them must not reveal
+            // the unknown creature's stats, affinities or talents.
+            if(horizonTab=="États")
+            {
+                var effects=HorizonOrdered(c);
+                if(effects.Length==0)dialog.Line("Aucun état actif.",HorizonLayout.Muted);
+                foreach(var e in effects)
+                {
+                    var row=dialog.Talent(e.DisplayName,HorizonBeneficial(e)?"BONUS":"ALTÉRATION",
+                        $"×{Math.Max(1,e.Stacks)} · {StatusDuration(e)}",string.Join("\n",StatusDescription(e)),HorizonStatusIcon(e));
+                    if(e.Key==statusRevealKey)reveal=row;
+                }
+            }
+            else if(!known)dialog.Line("Les statistiques, affinités et talents seront révélés après Analyse de Satyr. Les états actifs restent consultables.",HorizonLayout.Muted);
             else if(horizonTab=="Statistiques")
             {
                 dialog.Field("Élément naturel",BattleDossierPanel.Register(c.NaturalEmotionalRegister),HorizonLayout.Muted);
@@ -109,7 +118,6 @@ public partial class SideBattle
                 dialog.Line($"Charge  {c.Charge:0.##}     ·     Rang  {Rank(unit.Rank)}");WriteAffinities(dialog,c);
                 if(c.EnemyTalents is {} tree){dialog.Field("Progression",tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize} talents":"Talent inné");dialog.Line($"Bonus de talents : +{unit.TalentStatBonusPercent} % · Bonus de rareté : +{c.RarityStatBonusPercent} %");}
                 if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward)dialog.Field("Récompense",$"{reward.BaseExperience} XP de base",HorizonLayout.Muted);
-                if(VisibleStatuses(c).Length>0){dialog.Section("États actifs");foreach(var e in HorizonOrdered(c))dialog.Line(StatusCaption(e),StatusInk(e));}
             }
             if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
             if(!player&&!guided)
@@ -118,11 +126,13 @@ public partial class SideBattle
                 row.AddThemeConstantOverride("h_separation",5);row.AddThemeConstantOverride("v_separation",5);dialog.Body.AddChild(row);
                 foreach(var e in EnemiesInPlay())
                 {
-                    var id=e.Combatant.Id;var b=HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting);
+                    var id=e.Combatant.Id;var b=HorizonDialog.Button(e.Combatant.DisplayName,()=>{statusRevealKey=null;inspecting=id;Controls();},id==inspecting);
                     b.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;row.AddChild(b);
                 }
             }
-            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();return true;
+            horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();
+            if(reveal!=null)dialog.Reveal(reveal);statusRevealKey=null;
+            return true;
         }
         if(report)
         {
