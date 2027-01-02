@@ -20,3 +20,7 @@ Les correctifs d95073e de No’Ooluth ont été repris dans la candidate : dialo
 - Avant fusion ultérieure : exiger CI et export Windows verts sur le même commit (la seule exception acceptée par Thomas pour les candidats est la limitation SonarCloud des branches non principales), tester l'exécutable puis rebaser sur la branche commune sans écraser d'autres travaux. **Retirer les deux réglages `use_custom_user_dir` / `custom_user_dir_name` de la candidate pour la fusion**, en testant la compatibilité des sauvegardes. Ils isolent volontairement les essais Windows de la branche candidate des véritables parties.
 
 Le 02/01, le jeton SonarCloud a été renouvelé. L’analyse peut démarrer ; le statut Quality Gate sur la branche non principale est toutefois refusé par l’organisation. Ce contrôle reste configuré et son résultat est reporté séparément ; Thomas a confirmé que cette limitation externe ne bloque pas la préparation ni les tests des candidats jouables.
+
+## Intégration dans No'Ooluth
+
+Thomas a autorisé l'intégration le 02/01 à 11 h 58. L'arbre de la candidate combinée 18730e1 est repris ; les deux réglages d'isolation sont retirés, ce qui restaure exactement le `project.godot` de No'Ooluth d95073e. Les sauvegardes candidates restent dans leur dossier distinct ; aucune donnée existante n'est déplacée ni écrasée. Les lectures d'archive backend restent à découpler dans un chantier ultérieur.

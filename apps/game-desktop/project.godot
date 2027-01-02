@@ -1,8 +1,6 @@
 config_version=5
 [application]
 config/name="Infinite Way - Camp natif"
-config/use_custom_user_dir=true
-config/custom_user_dir_name="Infinite Way - Palais decommission candidate"
 config/icon="res://assets/title/tome.png"
 run/main_scene="res://MainMenu.tscn"
 [autoload]
