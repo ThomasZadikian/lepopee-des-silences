@@ -10,6 +10,8 @@ using Leds.GameEngine.Application.Players.Ports;
 using Leds.GameEngine.Domain.Combats;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Domain.Runs;
+using Leds.GameEngine.Domain.Nodes;
+using Leds.GameEngine.UnitTests.Common.Factories;
 using Leds.GameEngine.Infrastructure.Persistence.Mappers;
 using Leds.SharedBuildingBlocks.Time;
 using Moq;
@@ -20,6 +22,70 @@ public sealed class DeveloperCombatTrainingTests
 {
     private static readonly Guid PlayerId = Guid.Parse("a4da7550-5134-4bd1-a605-5a0b7bc72036");
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 10, 0, 0, TimeSpan.Zero);
+
+    [Theory]
+    [InlineData("canon.enemy.retired-test", true)]
+    [InlineData("CANON.ENEMY.RETIRED-TEST", true)]
+    [InlineData("boss.tome-ouvert", true)]
+    [InlineData("boss.final.himlit", true)]
+    [InlineData("intro.salamandre", false)]
+    [InlineData("story.mina.dream.eye", false)]
+    [InlineData("developer.enemy.training-dummy", false)]
+    public void RetiredIdentityGuardSeparatesHistoricalContentFromCurrentCampaign(string key, bool retired)
+    {
+        var entry = TestGameEngineFactory.CreateThresholdRoomWithTargetInitialNode(NodeEventType.Combat);
+        var run = Run.StartNew(PlayerId, "test-guard", "test", "test", entry.Room, Now,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create());
+        DeveloperCombatTraining.ContainsRetiredPalace(run).Should().BeFalse();
+        var hero = Combatant.CreateAlly("test.hero", "Hero", "Fighter", 100);
+        var enemy = Combatant.CreateEnemy(key, "Test enemy", "Fighter", 100);
+        var combat = TestTacticalCombatHelper.Create(run.Id, entry.Room.Id, entry.TargetNode.Id, [hero], [enemy]);
+        run.StartTacticalCombat(combat);
+        DeveloperCombatTraining.ContainsRetiredPalace(run).Should().Be(retired);
+    }
+
+    [Fact]
+    public void OldTrainingSeedIsRecognizedOnlyForAnActualTrainingRunWithValidSource()
+    {
+        var source = Guid.NewGuid();
+        Run Make(string seed, RunMode mode) => Run.StartNew(PlayerId, seed, "test", "test",
+            TestGameEngineFactory.CreateThresholdRoom(), Now,
+            emotionalAffinityMatrix: Leds.GameEngine.UnitTests.Common.TestEmotionalAffinityMatrix.Create(), mode: mode);
+        var seed = "developer-hall-training-v1:" + source.ToString("N");
+        DeveloperCombatTraining.ContainsRetiredPalace(Make(seed, RunMode.DeveloperCombatTraining)).Should().BeTrue();
+        DeveloperHallTraining.SourceRunId(Make(seed, RunMode.DeveloperCombatTraining)).Should().Be(source);
+        DeveloperCombatTraining.ContainsRetiredPalace(Make(seed, RunMode.Normal)).Should().BeFalse();
+        DeveloperCombatTraining.ContainsRetiredPalace(Make("developer-hall-training-v1:invalid", RunMode.DeveloperCombatTraining)).Should().BeFalse();
+        DeveloperCombatTraining.ContainsRetiredPalace(Make("developer-training:generic", RunMode.DeveloperCombatTraining)).Should().BeFalse();
+    }
+
+    [Theory]
+    [InlineData(0, "talent-serment-rafale", false)]
+    [InlineData(11, "talent-serment-rafale", false)]
+    [InlineData(1, null, false)]
+    [InlineData(10, "talent-rafale", false)]
+    [InlineData(1, "talent-serment-rafale", true)]
+    [InlineData(null, null, true)]
+    public void WorkshopHeroicRankRequiresAValidHeroicTalentAndRange(int? rank, string? talent, bool allowed)
+    {
+        var setup = new DeveloperTrainingSetup([new("dummy", 1, "Common")], HeroTalent: talent, HeroicRank: rank);
+        (DeveloperCombatTraining.ValidationError(setup) is null).Should().Be(allowed);
+    }
+
+    [Theory]
+    [InlineData("dummy", 1, "deni", false)]
+    [InlineData("dummy", 2, null, false)]
+    [InlineData("dummy", 2, "unknown", false)]
+    [InlineData("dummy", 2, "deni", true)]
+    [InlineData("sentinel", 1, null, false)]
+    [InlineData("plateau", 1, null, false)]
+    [InlineData("boss", 1, "deni", false)]
+    [InlineData("boss", 1, null, true)]
+    public void GenericWorkshopRejectsRetiredAndMalformedEnemyRecipes(string kind, int level, string? branch, bool allowed)
+    {
+        var setup = new DeveloperTrainingSetup([new(kind, level, "Common", branch)]);
+        (DeveloperCombatTraining.ValidationError(setup) is null).Should().Be(allowed);
+    }
 
     [Fact]
     public void WorkshopRunsBothHallEnemiesAndPersistsTheirConfiguredLoadouts()
