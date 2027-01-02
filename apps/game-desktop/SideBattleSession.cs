@@ -36,7 +36,7 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
             return new(BattleCharsetReference.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,preset));
         if (preset == ClearingEncounter.Key)
         {
-            var authored=ClearingEncounter.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,herb);
+            var authored=ClearingEncounter.Start(NativeProfile.DisplayName,DateTimeOffset.UtcNow,herb,herb is null?null:NativeProfile.Inventory);
             return herb is not null ? StartScenario(authored,NativeProfile.Inventory) : new(authored);
         }
         var player = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", NativeProfile.DisplayName,

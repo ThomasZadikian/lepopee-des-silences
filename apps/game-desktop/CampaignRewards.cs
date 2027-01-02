@@ -78,7 +78,7 @@ internal sealed partial class NativePrologueInventory
         if(reward.PickupSites.Distinct(StringComparer.Ordinal).Count()!=reward.PickupSites.Length||
             reward.PickupSites.Any(s=>!CampaignPickupCatalog.Require(s).GrantOnly)||
             (reward.Percent is <0 or >100||reward.FixedExperience<0||(reward.Percent==0)==(reward.FixedExperience==0))||
-            reward.Gear.Any(g=>g.Count<=0||NoOoluthEquipment.Find(g.Key) is not {Starter:false}))
+            reward.Gear.Any(g=>g.Count<=0||NoOoluthEquipment.Find(g.Key) is not {Starter:false,PrologueStarter:false}))
             throw new InvalidDataException("Définition de récompense invalide : "+reward.Id);
         var now=DateTime.UtcNow;
         var pickups=reward.PickupSites.Select(site=>(Site:site,Item:CreatePickup(new(site,Guid.NewGuid(),now)))).ToArray();

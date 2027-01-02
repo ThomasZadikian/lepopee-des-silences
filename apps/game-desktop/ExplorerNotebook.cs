@@ -371,7 +371,7 @@ internal sealed partial class ExplorerNotebook : Control
         Stat("Garde initiale", stats.StartingGuard, "Absorbe les dégâts avant la vitalité.");
         Stat("Vitesse", stats.Speed, "Intervient dans l’ordre d’initiative.");
         Stat("Focus", stats.Focus, "Augmente les chances de coup critique.");
-        if(inventory().ExplorerEquipmentIntroduced)Stat("Esquive", inventory().GearBonuses(hero.Key).Evasion, "Chance d’esquiver une attaque.");
+        if(inventory().EquipmentAvailable)Stat("Esquive", inventory().GearBonuses(hero.Key).Evasion, "Chance d’esquiver une attaque.");
         Write(values, $"Charge  {stats.Charge} / 5", Vector2.Zero, new(262, 31), 25, Light).TooltipText = "La charge revient à zéro après chaque combat.";
         void Stat(string label, int value, string tip) =>
             Write(values, $"{label}  {value}", Vector2.Zero, new(262, 31), 25, Light).TooltipText = tip;
@@ -738,7 +738,7 @@ internal sealed partial class ExplorerNotebook : Control
         ((Button)content.FindChild("Gallery-porteur",true,false)!).EmitSignal(Button.SignalName.Pressed);
         if (!IsOpen || current.Length != expectedRoster || roster.GetChildCount() != expectedRoster ||
             page != 1 || figure.Texture is null || current[0].Stats.MaxVitality != 100 ||
-            current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12)
+            current[0].Stats.Mana != 85 || current[0].Stats.AttackPower != 12+inventory().GearBonuses("porteur").Attack)
             throw new InvalidOperationException("Carnet : portrait, fiche ou équipe de départ incorrects.");
         if(!chapters.GetChildren().OfType<Button>().Any(b=>b.Text.Contains("Compagnons",StringComparison.Ordinal)))throw new InvalidOperationException("Le chapitre Compagnons est absent.");
         ((Button)chapters.GetChild(ControlsPage)).EmitSignal(Button.SignalName.Pressed);
@@ -759,9 +759,18 @@ internal sealed partial class ExplorerNotebook : Control
         if (page != 0 || content.FindChildren("Gallery-*","Button",true,false).Count!=expectedRoster)
             throw new InvalidOperationException("Carnet : page Équipe.");
         ((Button)chapters.GetChild(2)).EmitSignal(Button.SignalName.Pressed);
-        if(page!=2||!content.GetChildren().OfType<Label>().Any(l=>l.Text=="Tenue de départ")||
-            slotButtons[ForestSlot.Ring].TooltipText!="Emplacement libre."||pieces.Count!=0)
+        if(page!=2||(inventory().PrologueEquipmentGranted?
+            slotButtons.Count!=12||inventory().Worn("porteur",ForestSlot.Torso)==null:
+            !content.GetChildren().OfType<Label>().Any(l=>l.Text=="Tenue de départ")||slotButtons[ForestSlot.Ring].TooltipText!="Emplacement libre."||pieces.Count!=0))
             throw new InvalidOperationException("Carnet : page Équipement.");
+        if(inventory().PrologueEquipmentGranted)
+        {
+            foreach(var d in NoOoluthEquipment.PrologueKit())
+                if(!slotButtons.TryGetValue(d.Slot,out var slot)||!slot.GetChildren().OfType<TextureRect>().Any(t=>t.Texture!=null)||
+                    !slot.TooltipText.Contains(d.Name,StringComparison.Ordinal))
+                    throw new InvalidOperationException("Carnet : pièce de départ non affichée "+d.Key);
+            GD.Print("PROLOGUE_STARTER_GEAR_UI_OK");
+        }
         ((Button)chapters.GetChild(TalentsPage)).EmitSignal(Button.SignalName.Pressed);
         if(page!=TalentsPage||!skillList.GetChildren().OfType<Label>().Any(l=>l.Text=="Talents"))
             throw new InvalidOperationException("Carnet : page Talents absente.");

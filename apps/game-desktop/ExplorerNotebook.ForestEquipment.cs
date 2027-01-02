@@ -18,18 +18,18 @@ internal sealed partial class ExplorerNotebook
     };
     void GearView()
     {
-        if(!inventory().ExplorerEquipmentIntroduced)equipmentSlot=ForestSlot.Ring;
-        equipmentSlot??=ForestSlot.MainWeapon;
+        if(!inventory().EquipmentAvailable)equipmentSlot=ForestSlot.Ring;
+        equipmentSlot??=inventory().PrologueEquipmentGranted?ForestSlot.Torso:ForestSlot.MainWeapon;
         wearer=Region(content,67,140,408,705);
         L(content,"Équipement",496,134,328,61,46);
         if(fromBag)B(content,"‹  Inventaire",823,145,160,43,()=>Turn(3));
         slotButtons.Clear();
-        var slots=inventory().ExplorerEquipmentIntroduced?Enum.GetValues<ForestSlot>():[ForestSlot.Ring];
+        ForestSlot[] slots=inventory().EquipmentAvailable?[ForestSlot.MainWeapon,ForestSlot.Head,ForestSlot.Neck,ForestSlot.Cape,ForestSlot.Torso,ForestSlot.Belt,ForestSlot.Wrist,ForestSlot.Hand,ForestSlot.Legs,ForestSlot.Feet,ForestSlot.Ring,ForestSlot.Relic]:[ForestSlot.Ring];
         if(slots.Length==1)L(content,"Tenue de départ",499,286,455,56,28,Mute);
         int row=0;
         foreach(var slot in slots)
         {
-            var b=B(content,"",495,207+row++*64,491,60,()=>SelectSlot(slot));
+            var b=B(content,"",495,207+row++*53,491,50,()=>SelectSlot(slot));
             b.Name="EquipmentSlot-"+slot;slotButtons.Add(slot,b);
         }
         Panel(content,1010,145,597,700);
@@ -44,9 +44,9 @@ internal sealed partial class ExplorerNotebook
         foreach(var (slot,b) in slotButtons)
         {
             Clear(b);var d=bag.Worn(hero.Key,slot)?.Definition;
-            if(d!=null)Pic(b,Icon(d.Key),8,5,50,50);
-            L(b,SlotName(slot),67,1,113,58,18,Brass);
-            L(b,d?.Name??"Emplacement libre.",182,1,301,58,21,d==null?Mute:Ivory);
+            if(d!=null)Pic(b,Icon(d.Key),8,4,42,42);
+            L(b,SlotName(slot),59,1,121,48,18,Brass);
+            L(b,d?.Name??"Emplacement libre.",182,1,301,48,20,d==null?Mute:Ivory);
             b.TooltipText=d==null?"Emplacement libre.":d.Name+" · "+d.EffectLabel;
         }
         SelectSlot(equipmentSlot!.Value,requested,focus);
@@ -97,8 +97,9 @@ internal sealed partial class ExplorerNotebook
         L(preview,EquipmentRarityName(d.Rarity)+"   ·   "+(p.Owner==null?"Dans le sac":"Porté par "+Person(p.Owner)),124,0,419,29,18,Brass);
         L(preview,d.Name,124,27,422,51,33);
         L(preview,d.EffectLabel,124,77,421,48,18,Mute,false,true);
-        L(preview,remove?"Retirer cette pièce":fit.Replaces==null?"Emplacement libre.":"Remplace « "+fit.Replaces+" »",0,137,543,37,20,Mute);
-        Compare(preview,fit,hero.Name,0,181,542);
+        if(d.Description is {} lore)L(preview,lore,0,128,542,52,17,Mute,false,true);
+        L(preview,remove?"Retirer cette pièce":fit.Replaces==null?"Emplacement libre.":"Remplace « "+fit.Replaces+" »",0,d.Description==null?137:181,543,37,20,Mute);
+        Compare(preview,fit,hero.Name,0,d.Description==null?181:225,542);
         if(donor!=null)
         {
             string changes=string.Join(" · ",donor.Changes.Select(v=>$"{v.Name} {v.After-v.Before:+0;-0}"));
@@ -148,7 +149,7 @@ internal sealed partial class ExplorerNotebook
     internal async Task VerifyForestEquipmentUi(Func<string,Task> capture)
     {
         OpenTo(2);motion?.Kill();sheet.Hide();
-        if(slotButtons.Count!=10)throw new InvalidOperationException("Dix emplacements réels attendus dans le Carnet.");
+        if(slotButtons.Count!=12)throw new InvalidOperationException("Douze emplacements réels attendus dans le Carnet.");
         await capture("equipement-explorateur");
         var g=inventory().GrantForestReward("shop-ring");
         slotButtons[ForestSlot.Ring].EmitSignal(Button.SignalName.Pressed);

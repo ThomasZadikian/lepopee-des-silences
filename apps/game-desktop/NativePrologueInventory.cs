@@ -198,6 +198,7 @@ internal sealed partial class NativePrologueInventory
     {
         if(ArtsIntroduced&&!string.IsNullOrWhiteSpace(key)&&key.Length<=180)analyzedEnemies.Add(key);
     }
+    internal void SyncPorteurAfterTutorial(int hp,int mp)=>player.SyncFromCombat(hp,0,mp,0);
     internal void SyncCombatResources(TacticalCombat battle,bool allowBeforeArts=false)
     {
         if(!ArtsIntroduced&&!allowBeforeArts)return;

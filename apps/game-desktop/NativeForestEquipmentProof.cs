@@ -5,6 +5,40 @@ using Godot;
 
 internal static class NativeForestEquipmentProof
 {
+    internal static void VerifyPrologue()
+    {
+        static void Require(bool pass,string reason){if(!pass)throw new InvalidOperationException("Équipement initial : "+reason);}
+        string[] heroes=["porteur","mina","thomas","mane"];
+        ForestSlot[] slots=[ForestSlot.Torso,ForestSlot.Belt,ForestSlot.Legs,ForestSlot.Feet,ForestSlot.Hand,ForestSlot.Ring];
+        var pack=new NativePrologueInventory();
+        var before=heroes.ToDictionary(h=>h,h=>pack.EffectiveStatsFor(h));
+        Require(pack.GrantPrologueKit()&&!pack.GrantPrologueKit()&&pack.ForestGearItems.Count==24&&pack.ForestGearItems.Select(g=>g.Id).Distinct().Count()==24,"24 instances distinctes, attribution unique.");
+        Require(!pack.ArtsIntroduced&&!pack.ExplorerEquipmentIntroduced&&pack.EquipmentAvailable,"Le cadeau de la jungle et les Arts restent verrouillés.");
+        foreach(var hero in heroes)
+        {
+            foreach(var slot in Enum.GetValues<ForestSlot>())
+                Require((pack.EquippedForest(hero,slot)!=null)==slots.Contains(slot),"Six emplacements seulement : "+hero+" "+slot);
+            var stat=pack.EffectiveStatsFor(hero);
+            var original=before[hero];
+            Require(stat.AttackPower==original.AttackPower+1&&stat.Defense==original.Defense+2&&stat.MagicAttack==original.MagicAttack+1&&stat.MagicDefense==original.MagicDefense+1&&stat.Speed==original.Speed+1&&stat.MaxVitality==original.MaxVitality&&stat.Mana==original.Mana,"Bonus réellement appliqués : "+hero);
+        }
+        foreach(var d in NoOoluthEquipment.PrologueKit())
+            Require(d.Description!=null&&GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null,"Descriptif ou icône manquante : "+d.Key);
+        var snapshot=pack.Export();
+        Require(NativePrologueInventory.Valid(snapshot)&&!NativePrologueInventory.Valid(snapshot with{ForestEquipment=snapshot.ForestEquipment!.Skip(1).ToArray()}),"Ancienne sauvegarde ou kit partiel.");
+        var loaded=NativePrologueInventory.Restore(snapshot);
+        Require(NativePrologueInventory.Equivalent(snapshot,loaded.Export())&&!loaded.GrantPrologueKit(),"Reprise sans duplication.");
+        var glove=loaded.EquippedForest("porteur",ForestSlot.Hand)!;
+        Require(loaded.UnequipForest(glove.Id,"porteur")&&loaded.EquipForest(glove.Id,"porteur"),"Équipement utilisable avant les Arts.");
+        var run=ClearingEncounter.Start("Test",DateTimeOffset.UtcNow,ClearingEncounter.CreateHerb(),loaded);
+        var combat=run.RequireActiveTacticalCombat().Allies.Single();
+        var expected=loaded.EffectiveStatsFor("porteur");
+        Require(combat.EffectiveAttackPower==expected.AttackPower&&combat.EffectiveDefense==expected.Defense&&combat.EffectiveMagicAttack==expected.MagicAttack&&combat.MaxVitality==expected.MaxVitality,"Duel et équipement initial incohérents.");
+        loaded.IntroduceArtsFromStory();
+        Require(loaded.GrantExplorerKit(["porteur"])&&loaded.ForestGearItems.Count==34&&loaded.EquippedForest("porteur",ForestSlot.Hand)?.Id==glove.Id,"Cadeau ultérieur indépendant, pièces portées préservées.");
+        GD.Print("PROLOGUE_STARTER_GEAR_OK : six pièces communes par héros, icônes, statistiques, duel, reprise et progression.");
+    }
+
     internal static void Verify()
     {
         void Require(bool pass,string reason){if(!pass)throw new InvalidOperationException(reason);}
@@ -49,8 +83,8 @@ internal static class NativeForestEquipmentProof
         var migration=NativePrologueInventory.Restore(legacy.Export());
         Require(migration.EquipFernRing("mina")&&migration.MaxVitalityFor("mina")==93&&migration.EquippedForest("mina",ForestSlot.Ring)==null,
             "Migration ou retour bague incorrect.");
-        Require(NoOoluthEquipment.All.Count==38&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
+        Require(NoOoluthEquipment.All.Count==44&&NoOoluthEquipment.All.All(d=>GD.Load<Texture2D>($"res://assets/noooluth-equipment/{d.IconKey}.png")!=null),"Icônes manquantes.");
         Require(NoOoluthEquipment.Stock(ForestShop.Weapons).Count()==4&&NoOoluthEquipment.Stock(ForestShop.Armor).Count()==6&&NoOoluthEquipment.Stock(ForestShop.Accessories).Count()==11,"Stocks incomplets.");
-        GD.Print("NOOOLUTH_EQUIPMENT_OK : 37 définitions et leurs icônes, équipement, statistiques, restrictions, reprise et projection combat.");
+        GD.Print("NOOOLUTH_EQUIPMENT_OK : 44 définitions et leurs icônes, équipement, statistiques, restrictions, reprise et projection combat.");
     }
 }

@@ -503,7 +503,8 @@ public partial class SideBattle : Control
             if(IsClearing&&phase=="verdict"&&view.Status=="Completed")
             {
                 var hero=view.Allies.Single().Combatant;
-                NativeProfile.Inventory=new(hero.CurrentVitality,hero.Mana);
+                if(NativeProfile.NewPrologue)NativeProfile.Inventory.SyncPorteurAfterTutorial(hero.CurrentVitality,hero.Mana);
+                else NativeProfile.Inventory=new(hero.CurrentVitality,hero.Mana);
                 if(session is SideBattleSession tutorial)NativeProfile.Inventory.CommitExperience(tutorial,"clearing.wolf");
                 ClearingIntro.OpenAfterBattle(GetTree());
             }

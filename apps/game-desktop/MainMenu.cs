@@ -571,6 +571,11 @@ public partial class MainMenu : Control
     }
     void ResumeSnapshot(NativePrologueSave.Snapshot checkpoint)
     {
+        if(checkpoint.Scene!="noooluth")
+        {
+            var bag=NativePrologueInventory.Restore(checkpoint.Bag);
+            if(bag.GrantPrologueKit())checkpoint=checkpoint with{Bag=bag.Export()};
+        }
         NativeProfile.NewPrologue=false;NativeProfile.ArrivingFromClearing=false;
         NativeProfile.QuestNotices=new();NativeProfile.VeilCycle=new();
         NativeProfile.Resume=checkpoint;NativeProfile.ResumeCamp=false;
@@ -614,7 +619,7 @@ public partial class MainMenu : Control
             {
                 NativeProfile.ResumeCamp=false;NativeProfile.ArrivingFromClearing=false;
                 NativeProfile.Resume=null;
-                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.VeilCycle=new();NativeProfile.Inventory=new();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
+                NativeProfile.NewPrologue=true;NativeProfile.QuestNotices=new(announceInitial:true);NativeProfile.VeilCycle=new();NativeProfile.Inventory=new();NativeProfile.Inventory.GrantPrologueKit();NativeProfile.NoOoluth=new();NativeProfile.WorldTime=new();
                 NativeProfile.Name=name;
                 NativePrologueSave.StartNewClock();
                 TransitionTo(NativeProfile.ClearingScene,true);

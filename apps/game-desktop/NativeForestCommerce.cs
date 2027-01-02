@@ -27,7 +27,7 @@ internal sealed partial class NativePrologueInventory
         if(NoOoluthShopCatalog.Find(shop,productKey) is not {} p){reason="Cet article n’est pas en vente ici.";return false;}
         if(quantity<=0||quantity>PurchaseCapacity){reason="Quantité invalide.";return false;}
         if((long)p.Price*quantity>PalaceShards){reason="Éclats du Palais insuffisants.";return false;}
-        if(forestGear.Count(g=>NoOoluthEquipment.Find(g.DefinitionKey)?.Starter==false)+purchasedSupplies.Count(i=>i.Quantity>0)+quantity>PurchaseCapacity)
+        if(forestGear.Count(g=>NoOoluthEquipment.Find(g.DefinitionKey) is {Starter:false,PrologueStarter:false})+purchasedSupplies.Count(i=>i.Quantity>0)+quantity>PurchaseCapacity)
         {reason="Inventaire plein.";return false;}
 
         return true;

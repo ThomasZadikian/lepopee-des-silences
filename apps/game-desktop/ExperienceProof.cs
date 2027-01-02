@@ -16,6 +16,7 @@ internal static class ExperienceProof
 
     internal static void Verify()
     {
+        NativeForestEquipmentProof.VerifyPrologue();
         CampaignContentProof.Verify();
         CampaignPerformanceProof.VerifyQuests();
         var rules=new ExperienceRules([1000,2000,3500],new Dictionary<string,int>{{"test",25}});

@@ -37,9 +37,9 @@ internal static class ClearingEncounter
         combat.Allies.Count == 1 && combat.RankOf(combat.Allies.Single()) == SideBattleRank.Back
             ? SideBattleRank.Back : null;
 
-    internal static Run Start(string name, DateTimeOffset now, RunItem? pickedHerb=null)
+    internal static Run Start(string name, DateTimeOffset now, RunItem? pickedHerb=null,NativePrologueInventory? inventory=null)
     {
-        var stats = PlayerCharacterStatBlock.CreateDefaultPorteur();
+        var stats = inventory?.EffectiveStatsFor("porteur")??PlayerCharacterStatBlock.CreateDefaultPorteur();
         var player = Guid.NewGuid();
         var member = RunCharacterSnapshot.Create(Guid.NewGuid(), "character.player.self", name,
             RunCharacterStatSnapshot.Create(stats.MaxVitality, stats.AttackPower, stats.Defense,

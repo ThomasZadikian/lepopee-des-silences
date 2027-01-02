@@ -8,7 +8,9 @@ internal sealed partial class NativePrologueInventory
     readonly List<ForestGear> forestGear=[];
     readonly HashSet<string> explorerKitOwners=new(StringComparer.Ordinal);
     internal IReadOnlyList<ForestGear> ForestGearItems=>forestGear.AsReadOnly();
-    internal bool ExplorerEquipmentIntroduced=>explorerKitOwners.Count>0||forestGear.Count>0;
+    internal bool ExplorerEquipmentIntroduced=>explorerKitOwners.Count>0||forestGear.Any(g=>NoOoluthEquipment.Find(g.DefinitionKey)?.PrologueStarter==false);
+    internal bool PrologueEquipmentGranted=>forestGear.Any(g=>NoOoluthEquipment.Find(g.DefinitionKey)?.PrologueStarter==true);
+    internal bool EquipmentAvailable=>PrologueEquipmentGranted||ExplorerEquipmentIntroduced;
     internal bool HasForestEquipment(string hero)=>forestGear.Any(g=>g.EquippedBy==hero)||FernRingOwner==hero;
     internal ForestGear? EquippedForest(string hero,ForestSlot slot)=>forestGear.SingleOrDefault(g=>g.EquippedBy==hero&&NoOoluthEquipment.Find(g.DefinitionKey)?.Slot==slot);
     internal ForestBonuses GearBonuses(string hero)=>Bonuses(forestGear,hero,FernRingOwner);
@@ -35,6 +37,20 @@ internal sealed partial class NativePrologueInventory
             s.StartingGuard+b.Guard,s.Speed+b.Speed,s.Initiative,s.Focus+b.Focus,s.Mana+b.Pm,s.Charge,
             s.MagicAttack+b.MagicAttack,s.MagicDefense+b.MagicDefense,s.Movement);
     }
+    // Home equipment is independent of the later No'Ooluth narrative gift.
+    // Grant four distinct sets once, silently: future recruits wear their own
+    // pieces and existing equipped quest rewards are never displaced.
+    internal bool GrantPrologueKit()
+    {
+        if(PrologueEquipmentGranted)return false;
+        foreach(var hero in Expedition)
+        foreach(var item in NoOoluthEquipment.PrologueKit())
+        {
+            bool empty=EquippedForest(hero,item.Slot)==null&&(item.Slot!=ForestSlot.Ring||FernRingOwner!=hero);
+            forestGear.Add(new(Guid.NewGuid(),item.Key,empty?hero:null));
+        }
+        UpdateRingCaps();return true;
+    }
     // Called at the narrative freedom milestone, and idempotent on reload.
     // Later reunion grants only the still-missing hero's starter kit.
     internal bool GrantExplorerKit(IEnumerable<string> heroes,bool silent=false)
@@ -58,15 +74,15 @@ internal sealed partial class NativePrologueInventory
     // prices or free merchant purchase path is exposed to the player.
     internal ForestGear GrantForestReward(string definition)
     {
-        if(!ExplorerEquipmentIntroduced||definition is NoOoluthEquipment.SeasonedCape or NoOoluthEquipment.EmperorTrinket||NoOoluthEquipment.Find(definition) is not {Starter:false})
+        if(!ExplorerEquipmentIntroduced||definition is NoOoluthEquipment.SeasonedCape or NoOoluthEquipment.EmperorTrinket||NoOoluthEquipment.Find(definition) is not {Starter:false,PrologueStarter:false})
             throw new InvalidOperationException("Récompense d’équipement non autorisée.");
         var gear=new ForestGear(Guid.NewGuid(),definition);forestGear.Add(gear);NotifyItemsAcquired(NoOoluthEquipment.Find(definition)!.Name+" ×1");return gear;
     }
     internal bool EquipForest(Guid id,string hero)
     {
-        if(!IsPartyKey(hero)||!ArtsIntroduced)return false;
+        if(!IsPartyKey(hero))return false;
         int i=forestGear.FindIndex(g=>g.Id==id);
-        if(i<0||NoOoluthEquipment.Find(forestGear[i].DefinitionKey) is not {} d||!d.Fits(hero)||forestGear[i].EquippedBy==hero)return false;
+        if(i<0||NoOoluthEquipment.Find(forestGear[i].DefinitionKey) is not {} d||!d.Fits(hero)||(!ArtsIntroduced&&!d.PrologueStarter)||forestGear[i].EquippedBy==hero)return false;
         // An instance can only have one owner. Displaced gear remains owned.
         for(int j=0;j<forestGear.Count;j++)
             if(j!=i&&forestGear[j].EquippedBy==hero&&NoOoluthEquipment.Find(forestGear[j].DefinitionKey)?.Slot==d.Slot)
@@ -88,10 +104,15 @@ internal sealed partial class NativePrologueInventory
     {
         var gear=s.ForestEquipment??[];var granted=s.ExplorerKitOwners??[];
         if(gear.Length==0)return granted.Length==0;
-        if(!s.ArtsIntroduced||granted.Length>4||gear.Length>2000||granted.Any(g=>!IsPartyKey(g))||
+        if(granted.Length>4||gear.Length>2000||granted.Any(g=>!IsPartyKey(g))||
            granted.Distinct(StringComparer.Ordinal).Count()!=granted.Length)return false;
         if(gear.Any(g=>g==null||g.Id==Guid.Empty||NoOoluthEquipment.Find(g.DefinitionKey)==null||
            (g.EquippedBy!=null&&(!IsPartyKey(g.EquippedBy)||!NoOoluthEquipment.Find(g.DefinitionKey)!.Fits(g.EquippedBy)))))return false;
+        if(!s.ArtsIntroduced&&(granted.Length!=0||gear.Any(g=>!NoOoluthEquipment.Find(g.DefinitionKey)!.PrologueStarter)))return false;
+        var home=gear.Where(g=>NoOoluthEquipment.Find(g.DefinitionKey)!.PrologueStarter).GroupBy(g=>g.DefinitionKey)
+            .ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.Ordinal);
+        if(home.Count!=0&&(home.Count!=NoOoluthEquipment.PrologueKit().Count()||
+            NoOoluthEquipment.PrologueKit().Any(d=>home.GetValueOrDefault(d.Key)!=Expedition.Length)))return false;
         if(gear.Select(g=>g.Id).Distinct().Count()!=gear.Length||gear.Any(g=>(s.Pickups??[]).Any(p=>p?.ItemId==g.Id)))return false;
         if(gear.Where(g=>g.EquippedBy!=null).GroupBy(g=>(g.EquippedBy,NoOoluthEquipment.Find(g.DefinitionKey)!.Slot)).Any(g=>g.Count()>1))return false;
         if(s.FernRingOwner!=null&&gear.Any(g=>g.EquippedBy==s.FernRingOwner&&NoOoluthEquipment.Find(g.DefinitionKey)!.Slot==ForestSlot.Ring))return false;

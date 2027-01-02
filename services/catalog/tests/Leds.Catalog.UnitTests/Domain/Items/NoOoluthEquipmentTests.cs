@@ -6,6 +6,17 @@ namespace Leds.Catalog.UnitTests.Domain.Items;
 public sealed class NoOoluthEquipmentTests
 {
     [Fact]
+    public void PrologueKit_ContainsSixDescribedCommonPiecesIndependentOfForestGift()
+    {
+        var kit = NoOoluthEquipment.All.Where(d=>d.Key.StartsWith("prologue-", StringComparison.Ordinal)).ToArray();
+        kit.Should().HaveCount(6).And.OnlyHaveUniqueItems(d=>d.Slot);
+        kit.Should().OnlyContain(d=>d.Rarity=="Common" && d.Owner==null && d.Description!=null && d.Bonuses!=default);
+        kit.Select(d=>d.Slot.ToString()).Should().BeEquivalentTo(["Torso","Belt","Legs","Feet","Hand","Ring"]);
+        NoOoluthEquipment.ExplorerKit("porteur").Should().NotContain(d=>d.Key.StartsWith("prologue-"));
+        Enum.GetValues<ForestShop>().SelectMany(NoOoluthEquipment.Stock).Should().NotContain(d=>d.Key.StartsWith("prologue-"));
+    }
+
+    [Fact]
     public void LinedBoots_AreAnArtisanRewardOnly()
     {
         var boots = NoOoluthEquipment.Find(NoOoluthEquipment.LinedBoots)!;
@@ -66,7 +77,7 @@ public sealed class NoOoluthEquipmentTests
         var kit = NoOoluthEquipment.ExplorerKit(hero).ToArray();
 
         kit.Should().HaveCount(10).And.OnlyHaveUniqueItems(item => item.Slot);
-        kit.Select(item => item.Slot).Should().BeEquivalentTo(Enum.GetValues<ForestSlot>());
+        kit.Select(item => item.Slot).Should().BeEquivalentTo(Enum.GetValues<ForestSlot>().Where(slot=>slot is not ForestSlot.Torso and not ForestSlot.Belt));
         kit.Should().OnlyContain(item => item.Starter && item.Rarity == "Common" && item.Fits(hero));
 
         var weapon = kit.Should().ContainSingle(item => item.Slot == ForestSlot.MainWeapon).Which;
@@ -94,7 +105,7 @@ public sealed class NoOoluthEquipmentTests
             item.Slot == ForestSlot.Ring || item.Slot == ForestSlot.Relic);
 
         weapons.Concat(armor).Concat(accessories).Should()
-            .BeEquivalentTo(NoOoluthEquipment.All.Where(item => !item.Starter && !item.EncounterOnly));
+            .BeEquivalentTo(NoOoluthEquipment.All.Where(item => !item.Starter && !item.PrologueStarter && !item.EncounterOnly));
         NoOoluthEquipment.Stock(ForestShop.Consumables).Should().BeEmpty();
     }
 

@@ -168,7 +168,7 @@ internal static class ExpeditionUi
     {
         ForestSlot.MainWeapon=>"Arme",ForestSlot.Head=>"Tête",ForestSlot.Neck=>"Cou",ForestSlot.Cape=>"Cape",
         ForestSlot.Wrist=>"Brassards",ForestSlot.Hand=>"Mains",ForestSlot.Legs=>"Jambes",ForestSlot.Feet=>"Pieds",
-        ForestSlot.Ring=>"Anneau",_=>"Bijou"
+        ForestSlot.Ring=>"Anneau",ForestSlot.Torso=>"Torse",ForestSlot.Belt=>"Ceinture",_=>"Bijou"
     };
     internal static Texture2D? Icon(string key)
     {
