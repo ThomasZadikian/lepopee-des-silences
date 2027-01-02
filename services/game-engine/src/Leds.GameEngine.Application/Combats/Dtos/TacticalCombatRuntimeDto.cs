@@ -180,6 +180,13 @@ public sealed record TacticalCombatRuntimeDto(
                     { Magnitude = CombatSkillEffectResolver.PreviewMagnitude(combat, combatant, targets[skill.Key]) }))]
         };
 
+        // Reflect the same curve as the actual campaign stat sheet. Scripted
+        // or archived opponents retain their authored/legacy descriptors.
+        if(combat.UsesCampaignBalance&&combatant.Side==CombatantSide.Enemy&&
+            CampaignCombatBalance.HasAuthoredEnemySheet(combatant.SourceDefinitionKey)&&runtime.EnemyTalents is {} calibrated)
+            runtime=runtime with {EnemyTalents=calibrated with
+            {TalentStatBonusPercent=CampaignCombatBalance.EnemyTalentBonusPercent(calibrated.TalentPoints)}};
+
         var heroProgression = HeroProgression(combat, combatant);
         var concealed = TacticalCombat.IsHallHimlit(combatant);
         if (concealed) runtime = runtime with { EnemyTalents = null };

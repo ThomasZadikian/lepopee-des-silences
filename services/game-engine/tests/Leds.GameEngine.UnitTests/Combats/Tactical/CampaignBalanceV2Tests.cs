@@ -47,6 +47,46 @@ public sealed class CampaignBalanceV2Tests
         Assert.Equal(80,enemy.PermanentSkills.Single().ManaCost);
     }
 
+    [Theory]
+    [InlineData(0,0)]
+    [InlineData(1,10)]
+    [InlineData(2,40)]
+    [InlineData(3,80)]
+    [InlineData(4,120)]
+    [InlineData(5,160)]
+    [InlineData(6,160)]
+    public void EnemyTalentCurveIsIndependentOfHeroes(int points,int percent)
+    {
+        Assert.Equal(percent,CampaignCombatBalance.EnemyTalentBonusPercent(points));
+        Assert.Equal(1m+percent/100m,CampaignCombatBalance.EnemyFactor("Common",points+1));
+        Assert.Equal(1m+points/10m,CampaignCombatBalance.HeroFactor(points));
+    }
+
+    [Fact]
+    public void EpicLevelFourUsesTheApprovedBudgetAndProjection()
+    {
+        // Use an authored species with a hypothetical three-point loadout.
+        // Leave the actual Prologue salamander unchanged (uncommon, level 2).
+        var template=Combatant.CreateEnemy(AnnexEnemySkills.Mue,"Mue épique","Guard",1,
+            rarity:"Epic",authoredFinalStats:true,talentLoadout:new(5,3,false,"Test",SideBattleRank.Middle,[]));
+        var enemy=CampaignCombatBalance.Enemy(template);
+        Assert.Equal(4,enemy.EnemyTalents!.Progression.Level);
+        Assert.Equal(1980,enemy.EffectiveAttackPower+enemy.EffectiveDefense+enemy.EffectiveMagicAttack+enemy.EffectiveMagicDefense+enemy.EffectiveSpeed);
+        Assert.Equal(3135,enemy.MaxVitality); // 950 × 1100/600 × 1.8
+        Assert.Equal(1155,enemy.MaxMana);
+        Assert.Equal(2,enemy.EffectiveFocus);
+        var hero=Combatant.Create(CombatantId.New(),"hero","Héros",CombatantSide.Player,"Fighter",850,850,0,0,250,0);
+        var fight=TacticalCombat.Create(CombatId.New(),RunId.New(),RoomId.New(),NodeId.New(),
+            [(hero,new SideBattlePosition(SideBattleRank.Front,0))],[(enemy,new SideBattlePosition(SideBattleRank.Middle,0))],DateTime.UtcNow,
+            emotionalAffinityMatrix:ElementalCombatRules.Matrix,campaignBalance:true);
+        var view=Leds.GameEngine.Application.Combats.Dtos.TacticalCombatRuntimeDto.FromDomain(fight).Enemies.Single();
+        Assert.Equal(4,view.Level);
+        Assert.Equal(80,view.TalentStatBonusPercent);
+        Assert.Equal(80,view.Combatant.EnemyTalents!.TalentStatBonusPercent);
+        Assert.Equal(2970,CampaignCombatBalance.Scale(900,CampaignCombatBalance.EnemyFactor("Epic",4)));
+        Assert.Equal(1680,CampaignCombatBalance.Scale(900,CampaignCombatBalance.EnemyFactor("Uncommon",3)));
+    }
+
     [Fact]
     public void LiveProfileUsesInverseDamageAndSurvivesPersistence()
     {

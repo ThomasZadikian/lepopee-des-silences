@@ -20,7 +20,15 @@ public static class CampaignCombatBalance
     {
         "uncommon"=>800,"rare"=>950,"epic"=>1100,"legendary"=>1250,"chromatic"=>1500,_=>600
     };
-    public static decimal EnemyFactor(string rarity,int level)=>RarityBudget(rarity)/600m*(1m+.10m*Math.Max(0,level-1));
+    // Level 1 = only the innate ability. Enemies advance on a separate,
+    // deliberately non-linear curve; heroes stay at +10% per invested point.
+    // The currently authored ordinary enemy branches end at five points.
+    public static int EnemyTalentBonusPercent(int points)=>points switch
+    {
+        <=0=>0,1=>10,2=>40,3=>80,4=>120,_=>160
+    };
+    public static decimal EnemyFactor(string rarity,int level)
+        =>RarityBudget(rarity)/600m*(1m+EnemyTalentBonusPercent(Math.Max(0,level-1))/100m);
     public static decimal HeroFactor(int talentPoints)=>1m+.10m*Math.Max(0,talentPoints);
     public static int Scale(int stat,decimal factor)=>RoundCap(stat*factor);
     // Largest remainder ensures the displayed five-stat total matches the rounded budget.
@@ -75,6 +83,7 @@ public static class CampaignCombatBalance
         [GhostEnemySkills.Ghost]=new(1050,150,160,150,95,93,102,3),
         [MarshHunter.Key]=new(1200,0,190,100,75,105,130,2)
     };
+    public static bool HasAuthoredEnemySheet(string key)=>Sheets.ContainsKey(key);
     public static Combatant Enemy(Combatant template)
     {
         if(!Sheets.TryGetValue(template.SourceDefinitionKey,out var s))return template;

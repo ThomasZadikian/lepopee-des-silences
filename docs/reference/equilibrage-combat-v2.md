@@ -1,6 +1,6 @@
 # Équilibrage combat — échelle de campagne v2
 
-Décision Thomas du 2 janvier 2027 : fiche nue 500 points sur cinq attributs, budget commun ennemi 600. Rareté 600/800/950/1100/1250/1500 ; niveau +10 % par talent, arrondis par plus grands restes ; Focus indépendant. Les PV/PM suivent provisoirement le même coefficient ennemi, hors budget. Les deux mini-boss sont non communs niveau 2. La zone de campagne est activée de manière explicite via CombatRoster.CampaignBalance. L'ancien profil n'est conservé que pour les contrats historiques, entraînements techniques et relecture : ne pas mélanger leurs combattants avec une rencontre jouable.
+Décision Thomas du 2 janvier 2027 : fiche nue 500 points sur cinq attributs, budget commun ennemi 600. Rareté 600/800/950/1100/1250/1500 ; niveau des héros +10 % par talent ; courbe ennemie distincte (voir ci-dessous), arrondis par plus grands restes ; Focus indépendant. Les PV/PM suivent provisoirement le même coefficient ennemi, hors budget. Les deux mini-boss sont non communs niveau 2. La zone de campagne est activée de manière explicite via CombatRoster.CampaignBalance. L'ancien profil n'est conservé que pour les contrats historiques, entraînements techniques et relecture : ne pas mélanger leurs combattants avec une rencontre jouable.
 
 ## Autorité
 
@@ -28,3 +28,19 @@ Le tutoriel conserve ses cinq étapes mais la victoire peut désormais survenir 
 - 132 activations de compétences héroïques et 17 activations ennemies vérifiées dans la matrice de tests, y compris les rangs de talents. Les effets conditionnels gardent leurs tests dédiés.
 - Parcours Godot natifs de formation, tutoriel du loup, quatre annexes, Salamandre et retour narratif, quête du Fantôme, titre/sauvegarde et expérience vérifiés localement. Pas de nouveau build Windows dans ce candidat local.
 - Parcours du Guette-vase réel (victoire en 7 commandes, butin, sauvegarde) et rêve de Mina (défaite scénarisée, aucune altération de progression, retour hôtel) également vérifiés. Les anciens tests comparant des valeurs absolues ont été alignés sur la nouvelle échelle, sans supprimer les assertions de comportement.
+
+
+## Courbe ennemie validée le 2 janvier à 18 h 06
+
+| Talents acquis | Niveau | Bonus ennemi | Coefficient sur le budget de rareté |
+|---:|---:|---:|---:|
+| 0 | 1 | 0 % | 1,00 |
+| 1 | 2 | 10 % | 1,10 |
+| 2 | 3 | 40 % | 1,40 |
+| 3 | 4 | 80 % | 1,80 |
+| 4 | 5 | 120 % | 2,20 |
+| 5 | 6 | 160 % | 2,60 |
+
+La rareté et le coefficient de niveau se multiplient une seule fois. La courbe s'applique aux statistiques et aux PV/PM de la fiche commune, pas aux points de Focus ni à la garde initiale. À partir du cinquième talent, le dernier palier est conservé jusqu'à définition d'une progression supérieure ; aucune extrapolation inventée. L'Œil du rêve reste une fiche scénarisée, hors courbe. Les héros gardent +10 % par talent ; l'équipement reste additif et l'XP inchangée. Les rencontres du prologue (niveau 1–2) ne changent pas.
+
+Exemple : budget épique niveau 4 : 1 100 × 1,8 = 1 980 ; Salamandre hypothétique 900 × 3,3 = 2 970 PV. Le véritable boss de la jungle reste à concevoir. Les cinq pièces rares des simulations étaient une hypothèse non implémentée. Les bases sont figées dans l'attente de tests manuels de Thomas.
