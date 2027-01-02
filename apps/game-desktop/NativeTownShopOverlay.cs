@@ -61,7 +61,7 @@ internal sealed partial class NativeTownShopOverlay : Control
         Paint(buy,false,primary:true);
         notice=L(window,"",918,780,643,58,18,Mute,true,true);
         L(window,"Les achats rejoignent le sac. Votre équipement reste en place.",82,879,1040,45,19,Mute);
-        L(window,"Échap    Quitter la boutique",1240,880,370,44,19,Brass,true);
+        L(window,"Échap    Quitter la boutique",1240,880,370,44,NativeUi.ShortcutFontSize,Mute,true);
         stock.First().Value.Button.GrabFocus();
         if(product==null)Select(stock.First().Key);
     }

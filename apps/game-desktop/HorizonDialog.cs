@@ -41,7 +41,7 @@ internal partial class HorizonDialog:Control
         backdrop.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){backdrop.AcceptEvent();close();}};
         var panel=shell=new Panel{Name="CadreVitre",Position=PanelBounds.Position,Size=PanelBounds.Size,MouseFilter=MouseFilterEnum.Stop};panel.AddThemeStyleboxOverride("panel",Style(Surface,Border));AddChild(panel);
         float pw=PanelBounds.Size.X;var header=this.header=new VBoxContainer{Position=new(18,13),Size=new(pw-36,0),MouseFilter=MouseFilterEnum.Ignore};header.AddThemeConstantOverride("separation",7);panel.AddChild(header);
-        var line=new HBoxContainer();header.AddChild(line);CloseButton=Button("Fermer · Échap",close);CloseButton.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;line.AddChild(CloseButton);line.AddChild(Label(caption,14,HorizonLayout.Muted));
+        var line=new HBoxContainer();header.AddChild(line);CloseButton=Button("Fermer · Échap",close);NativeUi.StyleShortcut(CloseButton);CloseButton.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;line.AddChild(CloseButton);line.AddChild(Label(caption,14,HorizonLayout.Muted));
         var identity=new HBoxContainer();identity.AddThemeConstantOverride("separation",12);header.AddChild(identity);
         if(face!=null)identity.AddChild(new TextureRect{Texture=face,CustomMinimumSize=HorizonLayout.P(82,82),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
         var titles=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};identity.AddChild(titles);titles.AddChild(Label(title,38,Gold,font,true));if(sub.Length>0)titles.AddChild(Label(sub,16,Text,wrap:true));
@@ -72,10 +72,26 @@ internal partial class HorizonDialog:Control
     }
     internal void Section(string title)=>Body.AddChild(Label(title,24,Gold,serif,true));
     internal void Line(string text,Color? color=null,int size=16)=>Body.AddChild(Label(text,size,color,wrap:true));
+    // Short fields use one horizontal row, not a heading taking a second
+    // line. Long values can wrap naturally within the remaining width.
+    internal void Field(string name,string value,Color? color=null,int size=16)
+    {
+        var row=new HBoxContainer{Name="Champ-"+name,SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        row.AddThemeConstantOverride("separation",7);Body.AddChild(row);
+        var label=Label(name+" :",size,Gold);label.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
+        row.AddChild(label);row.AddChild(Label(value,size,color,wrap:true));
+    }
     internal void StatGrid(IEnumerable<(string Name,string Value)> values)
     {
         var grid=new GridContainer{Columns=2,SizeFlagsHorizontal=SizeFlags.ExpandFill};grid.AddThemeConstantOverride("h_separation",6);grid.AddThemeConstantOverride("v_separation",6);Body.AddChild(grid);
-        foreach(var (name,value) in values){var card=new PanelContainer{CustomMinimumSize=new(0,56),SizeFlagsHorizontal=SizeFlags.ExpandFill};card.AddThemeStyleboxOverride("panel",Style(new Color("18203199"),new Color("a68d5a50"),7));grid.AddChild(card);var v=new VBoxContainer();card.AddChild(v);v.AddChild(Label(name,15,HorizonLayout.Muted,wrap:true));v.AddChild(Label(value,29,Gold,serif,true));}
+        foreach(var (name,value) in values)
+        {
+            var card=new PanelContainer{CustomMinimumSize=new(0,38),SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            card.AddThemeStyleboxOverride("panel",Style(new Color("18203199"),new Color("a68d5a50"),7));grid.AddChild(card);
+            var row=new HBoxContainer();row.AddThemeConstantOverride("separation",8);card.AddChild(row);
+            var label=Label(name,15,HorizonLayout.Muted,wrap:true);label.VerticalAlignment=VerticalAlignment.Center;row.AddChild(label);
+            var number=Label(value,20,Gold,serif);number.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;number.VerticalAlignment=VerticalAlignment.Center;row.AddChild(number);
+        }
     }
     internal PanelContainer Talent(string title,string tag,string meta,string detail,Texture2D? icon,bool innate=false)
     {

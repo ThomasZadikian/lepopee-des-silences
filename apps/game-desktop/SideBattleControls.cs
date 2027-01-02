@@ -96,6 +96,7 @@ public partial class SideBattle
             style.SetCornerRadiusAll(3);
             b.AddThemeStyleboxOverride(state,style);
         }
+        if(label.Contains("Échap",StringComparison.Ordinal))NativeUi.StyleShortcut(b);
         b.Pressed += () => { if (!busy && !b.IsQueuedForDeletion()) action(); };
         buttons.Add(b); AddChild(b); return b;
     }

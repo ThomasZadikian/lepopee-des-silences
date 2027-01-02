@@ -5,6 +5,18 @@ internal static class NativeUi
     internal static readonly Color Ink = new("111525");
     internal static Color Gold=>PlayerPreferences.Current.Contrast?new("ffe1a0"):new(.83f,.66f,.43f);
     internal static Color Text=>PlayerPreferences.Current.Contrast?Colors.White:new(.97f,.92f,.84f);
+    internal const int ShortcutFontSize=12;
+    internal static Color ShortcutInk=>PlayerPreferences.Current.Contrast?Text:new Color("c2b9a9");
+    // A key suggestion is secondary typography, never a smaller input hitbox.
+    internal static void StyleShortcut(Button button)
+    {
+        if(button is NativeDialogueButton native)native.CaptionFontSize=ShortcutFontSize;
+        button.AddThemeFontOverride("font",ThemeDB.FallbackFont);
+        button.AddThemeFontSizeOverride("font_size",ShortcutFontSize);
+        button.AddThemeColorOverride("font_color",ShortcutInk);
+        button.AddThemeColorOverride("font_hover_color",Text);
+        button.AddThemeColorOverride("font_focus_color",Text);
+    }
 
     internal static StyleBoxFlat Surface(float opacity = .89f)
     {
@@ -114,6 +126,7 @@ internal static class NativeUi
             b.MouseFilter=Control.MouseFilterEnum.Ignore;b.FocusMode=Control.FocusModeEnum.None;
         }
         if(rect==MenuSlot)b.CaptionFontSize=18;
+        if(text.Contains("Échap",StringComparison.Ordinal))StyleShortcut(b);
         if(action!=null)b.Pressed+=action;
         return b;
     }
@@ -152,7 +165,7 @@ internal static class NativeUi
         int row=0;
         foreach(var line in text.Split((char)10).Take(DialogueLines))
             canvas.DrawString(ThemeDB.FallbackFont,at+new Vector2(0,118+row++*36),line,HorizontalAlignment.Left,DialogueWidth,DialogueFontSize,Text);
-        if(action.Length>0)canvas.DrawString(ThemeDB.FallbackFont,ObservationFrame.Position+new Vector2(DialogueInset,ObservationFrame.Size.Y-22),action,HorizontalAlignment.Right,DialogueWidth,17,Gold);
+        if(action.Length>0)canvas.DrawString(ThemeDB.FallbackFont,ObservationFrame.Position+new Vector2(DialogueInset,ObservationFrame.Size.Y-22),action,HorizontalAlignment.Right,DialogueWidth,ShortcutFontSize,ShortcutInk);
     }
     internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
         =>frame.Position+new Vector2(DialogueInset,0);
@@ -225,8 +238,8 @@ internal static class NativeUi
         int row=0;
         foreach(var line in visibleText.Split('\n').Take(DialogueLines))
             canvas.DrawString(font,left+new Vector2(0,DialogueBodyBaseline+row++*DialogueLineHeight),line,HorizontalAlignment.Left,-1,DialogueFontSize,Text);
-        var actionWidth=font.GetStringSize(action,HorizontalAlignment.Left,-1,16).X;
+        var actionWidth=font.GetStringSize(action,HorizontalAlignment.Left,-1,ShortcutFontSize).X;
         canvas.DrawString(font,box.Position+new Vector2(box.Size.X-DialogueInset-actionWidth,box.Size.Y-13),action,
-            HorizontalAlignment.Left,-1,16,Gold);
+            HorizontalAlignment.Left,-1,ShortcutFontSize,ShortcutInk);
     }
 }

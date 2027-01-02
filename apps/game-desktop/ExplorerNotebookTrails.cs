@@ -360,7 +360,7 @@ internal sealed partial class ExplorerNotebook
             }
             Text((kind==TrailKind.Observation?options.FirstOrDefault():choice)?.Title??empty[index],118,y+60,530,61,21,ochre);
         }
-        if(notes.Count==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,18,ochre);
+        if(notes.Count==0)Text("Tab · Parcourir les choix     Entrée · Valider",116,765,555,32,NativeUi.ShortcutFontSize,ochre);
         if(active==null)
         {
             Text("Le conseil de Moteno",837,252,558,72,43,Gold,true);

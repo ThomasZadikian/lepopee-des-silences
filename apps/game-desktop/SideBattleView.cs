@@ -619,8 +619,8 @@ public partial class SideBattle
         {
             HPanel(HorizonLayout.TurnBanner,HorizonLayout.Glass,HorizonLayout.GlassBorder);
             Portrait(cue.ActorId,HorizonLayout.TurnFigure,full:true);
-            HText("TOUR",821,130,13,HorizonLayout.Muted,382);
-            HText(cue.ActorName,821,168,28,HorizonLayout.Gold,382,false,true);return;
+            HText("TOUR",832,135,13,HorizonLayout.Muted,370);
+            HText(cue.ActorName,832,166,28,HorizonLayout.Gold,370,false,true);return;
         }
         if(phase=="action"&&cue!=null)
         {

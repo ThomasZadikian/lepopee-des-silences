@@ -84,7 +84,7 @@ public partial class SideBattle
                 var frame=new Rect2(7,4,width,38);
                 b.DrawRect(frame,new Color("110e21c0"));
                 b.DrawRect(frame,new Color(gold,.77f),false,1,true);
-                b.DrawString(ThemeDB.FallbackFont,new(7,30),key,HorizontalAlignment.Center,width,17,gold);
+                b.DrawString(ThemeDB.FallbackFont,new(7,30),key,HorizontalAlignment.Center,width,NativeUi.ShortcutFontSize,NativeUi.ShortcutInk);
                 b.DrawString(ThemeDB.FallbackFont,new(width+22,30),label,HorizontalAlignment.Left,254-width,18,ink);
             };
         }

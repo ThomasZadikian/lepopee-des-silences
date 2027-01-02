@@ -378,7 +378,7 @@ public partial class MainMenu : Control
         sound.AddThemeFontSizeOverride("font_size",18);sound.AddThemeColorOverride("font_color",TitleMenuStyle.Ivory);
         commandHost.AddChild(sound);
         sound.Pressed+=()=>{music.StreamPaused=!music.StreamPaused;sound.Text=music.StreamPaused?"♫   Musique coupée   ·   M":"♫   Noctis Memoria   ·   M";};
-        var hints=TitleMenuStyle.Label("↑ ↓   Naviguer    ·    Entrée   Valider    ·    Échap   Retour",new Rect2(1110,876,525,42),17,TitleMenuStyle.Ivory,ThemeDB.FallbackFont);
+        var hints=TitleMenuStyle.Label("↑ ↓   Naviguer    ·    Entrée   Valider    ·    Échap   Retour",new Rect2(1110,876,525,42),NativeUi.ShortcutFontSize,NativeUi.ShortcutInk,ThemeDB.FallbackFont);
         hints.HorizontalAlignment=HorizontalAlignment.Right;commandHost.AddChild(hints);
         Main();
     }

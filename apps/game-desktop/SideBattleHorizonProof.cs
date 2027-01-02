@@ -38,6 +38,10 @@ public partial class SideBattle
                 HorizonTurnSeat() is not {} turnSeat||turnSeat.Id!=cue.ActorId||!turnSeat.Ally||
                 !ResourceLoader.Exists("res://assets/"+PortraitPath(turnSeat,true)))
                 throw new Exception("Le bandeau doit présenter plus longtemps le combattant qui joue, en portrait entier.");
+            if(HorizonLayout.TurnFigure.Position.Y>=HorizonLayout.TurnBanner.Position.Y||
+                HorizonLayout.TurnFigure.End.Y<=HorizonLayout.TurnBanner.End.Y||
+                HorizonLayout.TurnBanner.Size.Y>HorizonLayout.P(0,70).Y)
+                throw new Exception("Le portrait entier doit dépasser le bandeau affiné.");
             await Draw("00-tour-allie");
             Ready();HorizonLayout.Verify();await Draw("01-normal");
             // Run the same production camera/idle functions with the actual formation.
@@ -66,7 +70,8 @@ public partial class SideBattle
             Browse("skills");if(buttons.Any(b=>b.Text.Contains(" PM")))throw new Exception("Coût redondant dans la liste des talents.");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
             int mana=hero.Mana;int round=view.RoundNumber;
             Attack();await Draw("03b-attaque-compacte");
-            if(panel!="target"||dock.Size.Y>=HorizonLayout.P(0,250).Y)
+            if(panel!="target"||dock.Size.Y>=HorizonLayout.P(0,250).Y||
+                buttons.Single(b=>b.Text.Contains("Échap")).GetThemeFontSize("font_size")!=NativeUi.ShortcutFontSize)
                 throw new Exception("Le ciblage simple doit tenir dans un cadre compact.");
             Browse("");
             Spell("Souffle de mana");await Draw("04-zone");
@@ -87,16 +92,37 @@ public partial class SideBattle
             Reset(BattleCharsetReference.Horizon);Ready();await Draw("06-before-modal");hero=Active!.Combatant;mana=hero.Mana;round=view.RoundNumber;
             var target=roster.First(u=>u.Combatant.Side=="Enemy").Combatant.Id;Profile(target);await Draw("07-essentiel");
             if(!HorizonModalOpen||horizonLayer?.Layer!=100||horizonDialog?.MouseFilter!=MouseFilterEnum.Stop||buttons.Count!=0)throw new Exception("Overlay modal non prioritaire.");
-            var modalPanel=horizonDialog!.GetChildren().OfType<Panel>().Single();
+            if(horizonDialog!.CloseButton.GetThemeFontSize("font_size")!=NativeUi.ShortcutFontSize||
+                horizonDialog.Body.GetChildren().OfType<Label>().Any(l=>l.Text is "Faiblesses" or "Résistances" or "Ennemis présents" or "Récompenses")||
+                horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Faiblesses")?.GetChildren().OfType<Label>().Count()!=2||
+                horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Récompense")?.GetChildren().OfType<Label>().Last().Text.EndsWith(" XP de base")!=true||
+                horizonDialog.Body.GetNodeOrNull<HFlowContainer>("ChoixEnnemis")?.GetChildren().OfType<Button>().Count()!=foes.Length)
+                throw new Exception("Les raccourcis et les champs courts de la fiche doivent rester compacts.");
+            var modalPanel=horizonDialog.GetChildren().OfType<Panel>().Single();
             if(modalPanel.GetThemeStylebox("panel") is not StyleBoxFlat glass||glass.BgColor.A>=.9f)
                 throw new Exception("Les fenêtres doivent utiliser la matière translucide des commandes.");
-            var behind=roster.Where(u=>u.Combatant.Side=="Enemy").Last().Combatant.Id;
-            ClickCombatPoint(cameraPose*frames[behind].Bounds.GetCenter());
+            var behind=roster.Where(u=>u.Combatant.Side=="Enemy").Last().Combatant;
+            // A shorter modal can place a legitimate enemy-list button over
+            // the old world-click fixture. Test the barrier separately, then
+            // test that those visible buttons are intentionally clickable.
+            var backgroundPoint=cameraPose*frames[behind.Id].Bounds.GetCenter();
+            var mouse=new InputEventMouseButton{Position=backgroundPoint,GlobalPosition=backgroundPoint,ButtonIndex=MouseButton.Left,Pressed=true};
+            if(!HorizonModalInput(mouse)||inspecting!=target)throw new Exception("Le clic monde fuit derrière la fenêtre.");
             KeyPress(Key.A);KeyPress(Key.T);if(!HorizonModalOpen||selection!=null||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("Une commande fuit derrière la fenêtre.");
             GD.Print("HORIZON_MODAL_LAYER_OK");
-            horizonDialog.Tabs["Statistiques"].EmitSignal(Button.SignalName.Pressed);await Draw("08-statistiques");
+            var other=horizonDialog.Body.GetNode<HFlowContainer>("ChoixEnnemis").GetChildren().OfType<Button>().Single(b=>b.Text==behind.DisplayName);
+            ClickCombatPoint(other.GetGlobalRect().GetCenter());await Draw("07b-autre-ennemi");
+            if(inspecting!=behind.Id)throw new Exception("Les boutons ennemis restent cliquables.");
+            var initialEnemy=roster.Single(u=>u.Combatant.Id==target).Combatant;
+            var first=horizonDialog!.Body.GetNode<HFlowContainer>("ChoixEnnemis").GetChildren().OfType<Button>().Single(b=>b.Text==initialEnemy.DisplayName);
+            ClickCombatPoint(first.GetGlobalRect().GetCenter());await Draw("07c-retour-ennemi");
+            if(inspecting!=target)throw new Exception("Retour au premier ennemi impossible.");
+            horizonDialog!.Tabs["Statistiques"].EmitSignal(Button.SignalName.Pressed);await Draw("08-statistiques");
+            var statCards=horizonDialog!.Body.GetChildren().OfType<GridContainer>().Single().GetChildren().OfType<PanelContainer>().ToArray();
+            if(statCards.Length!=12||statCards.Any(c=>c.GetChildren().OfType<HBoxContainer>().Single().GetChildren().OfType<Label>().Count()!=2))
+                throw new Exception("Les statistiques doivent tenir dans des lignes à deux valeurs.");
             horizonDialog!.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);await Draw("09-six-talents");
-            if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception("Les six talents ne sont pas présentés.");
+            if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception($"Les six talents ne sont pas présentés : cards={horizonDialog.Body.GetChildren().OfType<PanelContainer>().Count()}, inspecting={inspecting}, target={target}, tab={horizonTab}.");
             KeyPress(Key.Escape);if(HorizonModalOpen||panel!=""||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("La fiche consomme une action.");
             // The very same status shell is now glass and adapts to content.
             var effects=roster.Single(u=>u.Combatant.Id==target).Combatant.StatusEffects;
@@ -126,6 +152,7 @@ public partial class SideBattle
                 !ResourceLoader.Exists("res://assets/"+PortraitPath(enemySeat,true)))
                 throw new Exception("L’ennemi doit apparaître en portrait entier dans le bandeau.");
             await Draw("11-tour-ennemi");
+            GD.Print("HORIZON_INLINE_DETAILS_OK");
             GD.Print("HORIZON_GLASS_TURN_COMPACT_OK");
             GD.Print("HORIZON_DOSSIER_OK");
             GD.Print("HORIZON_NATIVE_PROOF_OK");GetTree().Quit(0);

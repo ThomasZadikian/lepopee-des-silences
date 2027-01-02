@@ -353,7 +353,7 @@ public partial class NoOoluth : Node2D
             if(SurveyAvailable){DrawSurvey();return;}
             var rect=new Rect2((cinematicUi.Size.X-500)/2,cinematicUi.Size.Y-86,500,49);
             NativeUi.DrawPanel(cinematicUi,rect);
-            cinematicUi.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(15,32),"E / Échap · Reprendre l’exploration",HorizontalAlignment.Center,470,22,NativeUi.Gold);
+            cinematicUi.DrawString(ThemeDB.FallbackFont,rect.Position+new Vector2(15,32),"E / Échap · Reprendre l’exploration",HorizontalAlignment.Center,470,NativeUi.ShortcutFontSize,NativeUi.ShortcutInk);
         };
         panorama=new TextureRect{Name="Panorama",ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCovered,
             MouseFilter=Control.MouseFilterEnum.Ignore,Visible=false,ZIndex=-1,Size=GetViewportRect().Size};

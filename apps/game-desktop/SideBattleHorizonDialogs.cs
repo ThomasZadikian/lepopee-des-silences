@@ -84,7 +84,7 @@ public partial class SideBattle
             if(!known)dialog.Line(concealed?"Les informations de cet adversaire sont dissimulées.":"Les statistiques, affinités et talents seront révélés après Analyse de Satyr.",HorizonLayout.Muted);
             else if(horizonTab=="Statistiques")
             {
-                dialog.Line("Élément naturel : "+BattleDossierPanel.Register(c.NaturalEmotionalRegister),HorizonLayout.Muted);
+                dialog.Field("Élément naturel",BattleDossierPanel.Register(c.NaturalEmotionalRegister),HorizonLayout.Muted);
                 dialog.StatGrid(new (string,string)[]{("PV maximum",c.MaxVitality.ToString()),("PM maximum",c.MaxMana.ToString()),("Garde",c.Guard.ToString()),("Attaque physique",c.AttackPower.ToString()),("Défense physique",c.Defense.ToString()),("Attaque magique",c.MagicAttack.ToString()),("Défense magique",c.MagicDefense.ToString()),("Vitesse",c.Speed.ToString()),("Focus",c.Focus.ToString()),("Bonus de précision",$"{c.HitChanceBonusPercent:+0;-0;0} %"),("Esquive",c.Evasion.ToString()),("Bonus critique",$"{c.CriticalChanceBonusPercent:+0;-0;0} %")});
                 WriteAffinities(dialog,c);
             }
@@ -105,14 +105,23 @@ public partial class SideBattle
             }
             else
             {
-                dialog.Section("Ressources");dialog.Line($"PV  {c.CurrentVitality}/{c.MaxVitality}     ·     PM  {c.Mana}/{c.MaxMana}     ·     Garde  {c.Guard}",HorizonLayout.Hp);
+                dialog.Field("Ressources",$"PV {c.CurrentVitality}/{c.MaxVitality} · PM {c.Mana}/{c.MaxMana} · Garde {c.Guard}",HorizonLayout.Hp);
                 dialog.Line($"Charge  {c.Charge:0.##}     ·     Rang  {Rank(unit.Rank)}");WriteAffinities(dialog,c);
-                if(c.EnemyTalents is {} tree){dialog.Section("Progression");dialog.Line(tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize} talents":"Talent inné");dialog.Line($"Bonus de talents : +{unit.TalentStatBonusPercent} % · Bonus de rareté : +{c.RarityStatBonusPercent} %");}
-                if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward){dialog.Section("Récompenses");dialog.Line($"{reward.BaseExperience} XP de base · participation et rareté selon les règles de progression.",HorizonLayout.Muted);}
+                if(c.EnemyTalents is {} tree){dialog.Field("Progression",tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize} talents":"Talent inné");dialog.Line($"Bonus de talents : +{unit.TalentStatBonusPercent} % · Bonus de rareté : +{c.RarityStatBonusPercent} %");}
+                if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward)dialog.Field("Récompense",$"{reward.BaseExperience} XP de base",HorizonLayout.Muted);
                 if(c.StatusEffects.Count>0){dialog.Section("États actifs");foreach(var e in HorizonOrdered(c))dialog.Line(StatusCaption(e),StatusInk(e));}
             }
             if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
-            if(!player&&!guided){dialog.Section("Ennemis présents");var row=new HBoxContainer();dialog.Body.AddChild(row);foreach(var e in EnemiesInPlay()){var id=e.Combatant.Id;row.AddChild(HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting));}}
+            if(!player&&!guided)
+            {
+                var row=new HFlowContainer{Name="ChoixEnnemis",SizeFlagsHorizontal=SizeFlags.ExpandFill};
+                row.AddThemeConstantOverride("h_separation",5);row.AddThemeConstantOverride("v_separation",5);dialog.Body.AddChild(row);
+                foreach(var e in EnemiesInPlay())
+                {
+                    var id=e.Combatant.Id;var b=HorizonDialog.Button(e.Combatant.DisplayName,()=>{inspecting=id;Controls();},id==inspecting);
+                    b.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;row.AddChild(b);
+                }
+            }
             horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();return true;
         }
         if(report)
@@ -134,7 +143,7 @@ public partial class SideBattle
     {
         foreach(var (outcome,label,color) in new[]{("Weak","Faiblesses",HorizonLayout.Debuff),("Resistant","Résistances",HorizonLayout.Buff)})
         {
-            dialog.Section(label);var a=c.IncomingAffinities.Where(x=>x.Outcome==outcome).Select(x=>$"{BattleDossierPanel.Register(x.IncomingRegister)} ×{x.EffectiveMultiplier.ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}").ToArray();dialog.Line(a.Length==0?"Aucune connue":string.Join(" · ",a),color);
+            var a=c.IncomingAffinities.Where(x=>x.Outcome==outcome).Select(x=>$"{BattleDossierPanel.Register(x.IncomingRegister)} ×{x.EffectiveMultiplier.ToString("0.##",System.Globalization.CultureInfo.GetCultureInfo("fr-FR"))}").ToArray();dialog.Field(label,a.Length==0?"Aucune connue":string.Join(" · ",a),color);
         }
     }
 }

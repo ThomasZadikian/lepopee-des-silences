@@ -39,8 +39,8 @@ internal static class HorizonLayout
         float height=TargetRecipientY(magnitudeLines,descriptionLines)+78;
         return R(Margin,Bottom-height,412,height);
     }
-    internal static Rect2 TurnBanner=>R(690,100,540,104);
-    internal static Rect2 TurnFigure=>R(704,102,107,100);
+    internal static Rect2 TurnBanner=>R(690,117,540,62);
+    internal static Rect2 TurnFigure=>R(703,87,116,122);
     internal static float TurnDuration(bool reduced)=>reduced?.55f:1.02f;
     internal static Rect2 List(int count)=>R(Margin,Bottom-Math.Min(count,7)*48-54,360,Math.Min(count,7)*48+54);
     internal static Rect2 ListRow(int index,int count)=>new(List(count).Position+P(12,40+index*48),P(336,44));
@@ -90,7 +90,9 @@ internal static class HorizonLayout
         var boss=ss[1] with {Figure="prologue-salamandre",Boss=true};var big=Project([ss[0],boss],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground)[boss.Id];
         if(big.Foot.DistanceTo(RankPoint(0,false,680,true))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,304).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
         if(TargetPanel(0,1).Size.Y>=P(0,250).Y||TargetPanel(2,5).End.Y>Logical.Y||
-            !TurnBanner.Encloses(TurnFigure)||TurnDuration(false)<=.48f||TurnDuration(true)<=.2f)
+            !TurnBanner.Intersects(TurnFigure)||TurnFigure.Position.Y>=TurnBanner.Position.Y||
+            TurnFigure.End.Y<=TurnBanner.End.Y||TurnFigure.Position.Y<P(0,82).Y||
+            TurnBanner.Size.Y>P(0,70).Y||TurnDuration(false)<=.48f||TurnDuration(true)<=.2f)
             throw new Exception("Horizon : le bandeau de tour et le ciblage compact ne respectent pas les dimensions.");
         GD.Print("HORIZON_LAYOUT_OK");
     }

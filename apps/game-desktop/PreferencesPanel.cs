@@ -94,7 +94,7 @@ internal sealed partial class PreferencesPanel : Control
                 shortcuts[i]=Add(names[i],"",93+index*414,561,366,()=>Listen(index));
             }
         }
-        hint=Words(Help,60,audioOnly?504:624,width-120,44,18,false,true);
+        hint=Words(Help,60,audioOnly?504:624,width-120,44,NativeUi.ShortcutFontSize,false,true);
         Add("Defaut","Par défaut",audioOnly?82:93,audioOnly?585:720,217,ResetDraft);
         Add("Annuler","Annuler",audioOnly?350:760,audioOnly?585:720,218,Cancel);
         Add("Appliquer","Appliquer",audioOnly?600:1045,audioOnly?585:720,218,Apply);

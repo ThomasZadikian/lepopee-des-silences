@@ -41,7 +41,7 @@ internal sealed partial class ExplorerNotebook
             2=>"Q / E   Personnage       ↑ ↓   Emplacement       Entrée   Choisir       Échap   Retour",
             3=>$"{GameControls.FavoriteKey}   Favori       Tab   Parcourir       Entrée   Choisir       Échap   Retour",
             _=>"Tab   Parcourir       Entrée   Fiche du personnage       Échap   Fermer"
-        },580,878,1020,48,19,Mute,true);
+        },580,878,1020,48,NativeUi.ShortcutFontSize,Mute,true);
         if(page==0)PartyGallery();
         else if(page==2)GearView();
         else if(page==3)InventoryView();

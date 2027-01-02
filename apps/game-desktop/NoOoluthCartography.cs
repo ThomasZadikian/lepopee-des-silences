@@ -837,7 +837,7 @@ internal sealed partial class NoOoluthCartography : Node
                 DrawString(ThemeDB.FallbackFont,new(x+39,27),label,HorizontalAlignment.Left,-1,17,Text);
             }
             DrawString(ThemeDB.FallbackFont,new(center-340,56),owner.TutorialActive?"Les lieux se révèlent au fil de votre exploration":$"Survol ou Tab · Examiner un repère     /     {GameControls.Label(GameControls.Map)} ou Échap · Fermer",
-                HorizontalAlignment.Center,680,16,Muted);
+                HorizontalAlignment.Center,680,owner.TutorialActive?16:NativeUi.ShortcutFontSize,Muted);
         }
     }
 }

@@ -73,7 +73,8 @@ internal sealed partial class ExplorationArtPalette : Control
         if(!free()||opened||owner==null)return;
         var art=CharacterArts.For(owner).Single();
         var box=new Rect2(22,110,480,52);NativeUi.DrawPanel(this,box);
-        DrawString(ThemeDB.FallbackFont,new Vector2(40,143),$"{art.Name} · {inventory().ManaFor(owner)} PM  ·  R / Échap : annuler",HorizontalAlignment.Left,450,20,NativeUi.Gold);
+        DrawString(ThemeDB.FallbackFont,new Vector2(40,143),$"{art.Name} · {inventory().ManaFor(owner)} PM",HorizontalAlignment.Left,300,20,NativeUi.Gold);
+        DrawString(ThemeDB.FallbackFont,new Vector2(310,142),"R / Échap : annuler",HorizontalAlignment.Right,176,NativeUi.ShortcutFontSize,NativeUi.ShortcutInk);
     }
     internal void TogglePalette()
     {

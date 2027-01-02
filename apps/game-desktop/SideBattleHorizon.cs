@@ -257,7 +257,7 @@ public partial class SideBattle
         string targets=HorizonRecipients.Count>1?$"{HorizonRecipients.Count} cibles concernées":target?.Combatant.DisplayName??"Cible";
         float recipientY=top+HorizonLayout.TargetRecipientY(magnitude.Length,description.Length);
         HText(targets,x,recipientY,16,ink,w);
-        HText("Clic sur la cible / Entrée : lancer",x,recipientY+20,15,HorizonLayout.Gold,w);
+        HText("Clic sur la cible / Entrée : lancer",x,recipientY+20,13.7f,NativeUi.ShortcutInk,w);
     }
     private static string[] HorizonWrapDescription(string description,float width)
     {

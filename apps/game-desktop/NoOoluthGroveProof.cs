@@ -74,8 +74,9 @@ public partial class NoOoluth
         }
         CheckClimate(!new NoOoluthProgress().ObserveGrove(Grove.Wave),"Bosquet avant le laboratoire");
         Visit(BranchAt);Layout(0,0);
-        CheckClimate(fieldArtMarkers.Single(m=>m.At==BranchAt).Marker.Visible&&
-            fieldArtMarkers.Single(m=>m.At==BranchAt).Marker.Text.Contains("Télékinésie"),"Marque visible à la branche avant sélection de l’Art");
+        var branchMarker=fieldArtMarkers.Single(m=>m.At==BranchAt).Marker;
+        CheckClimate(branchMarker.Visible&&branchMarker.Text=="!"&&branchMarker.TooltipText=="Interagir",
+            "Repère de quête disponible à la branche, avant sélection de l’Art et sans indice de solution");
         CheckClimate(arts.SelectOwner("mina"),"Télékinésie indisponible");
         Press();WaitForWave();Pick();
         CheckClimate(NativeProfile.NoOoluth.Folds==Grove.Wave&&inventory.ManaFor("mina")==mp-10,"Coût de la branche");
@@ -85,7 +86,10 @@ public partial class NoOoluth
         GD.Print("FIELD_ART_MARKERS_OK : mécanisme de branche visible avant sélection, masqué après résolution.");
         Reset();
         Visit(PollenAt);Click(PollenAt);Pick();
-        TestWalk(BranchAt);Press();Pick(1);Pick(0);
+        TestWalk(BranchAt);Layout(0,0);
+        CheckClimate(branchMarker.Visible&&branchMarker.Text=="?"&&branchMarker.TooltipText=="Interagir",
+            "Repère identique à la quête suivie, sans numéro ni nom de l’Art");
+        Press();Pick(1);Pick(0);
         await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         WaitForWave();
         CheckClimate(NativeProfile.NoOoluth.Folds==Grove.Pollen,"Erreur de rythme récompensée");
