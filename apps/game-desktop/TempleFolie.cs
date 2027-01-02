@@ -148,8 +148,6 @@ public partial class TempleFolie : Node2D
             NativeUi.DrawExplorationTitle(hud,"Chambre de la Folie");
 
             NativeUi.DrawVeilTimer(hud,veil);
-            if(!arts.BlocksMovement&&(InteractionApproach.Reaches(foot,entrance,scenery.Grid)||InteractionApproach.Reaches(foot,exit,scenery.Grid)||
-                connected&&TempleAnnexLinks.Near("folie",foot,scenery.Grid)!=null))NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -245,9 +243,6 @@ public partial class TempleFolie : Node2D
             {
                 // Integration hook only; no preview scene automatically changes the traversal.
                 if(FindNear() is {} find){CollectRoomFind(find,true);return;}
-                if(connected&&TempleAnnexLinks.Near("folie",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
-                if(InteractionApproach.Reaches(foot,entrance,scenery.Grid)){if(connected)Go(entrance);else EmitSignal(SignalName.ThresholdRequested,"entrance");}
-                else if(InteractionApproach.Reaches(foot,exit,scenery.Grid)){if(connected)Go(exit);else EmitSignal(SignalName.ThresholdRequested,"exit");}
             }
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)

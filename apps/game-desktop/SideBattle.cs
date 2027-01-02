@@ -60,6 +60,7 @@ public partial class SideBattle : Control
     private readonly BattlePaint paint = new();
     private TacticalCombatEventDto? cue;
     private float elapsed, duration, motionDuration, impactHold, impactShownAt, autoWait, contactAt, visualClock;
+    private float impactAudioAt=-1;
     private float actionScale=1, feedbackUntil, feedbackFade=.18f, recoveryTime;
     private float ActionClock=>elapsed/actionScale;
     private float ActionContact=>contactAt/actionScale;
@@ -233,7 +234,7 @@ public partial class SideBattle : Control
     private void Phase(string name, float length)
     {
         if(automatic)GD.Print($"Film {Engine.GetProcessFrames()} {name}");
-        phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; contactAt=length*.44f; hit = false; autoWait = 1.42f;
+        phase = name; elapsed = 0; duration = length; motionDuration=length; impactHold=0; impactShownAt=0; impactAudioAt=-1; contactAt=length*.44f; hit = false; autoWait = 1.42f;
         actionScale=1;feedbackUntil=length;feedbackFade=.18f;recoveryTime=0;
         if(name=="verdict")
         {
@@ -333,8 +334,11 @@ public partial class SideBattle : Control
     {
         if (hit || cue == null) return;
         hit = true;
-        if(cue.Impacts.Any(i=>!i.Missed&&!i.Dodged&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))
+        if(HasAudibleImpact(cue))
+        {
+            impactAudioAt=elapsed;
             ExplorationSoundscape.Cue(this,"impact",null,-17);
+        }
         impactShownAt=elapsed;
         // A slow frame may cross the contact threshold late. Do not lose the
         // real reading window even if the animation clock has already advanced.

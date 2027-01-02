@@ -81,6 +81,36 @@ internal partial class HorizonDialog:Control
         var label=Label(name+" :",size,Gold);label.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
         row.AddChild(label);row.AddChild(Label(value,size,color,wrap:true));
     }
+    internal static float[] ChargeSegments(decimal charge)=>Enumerable.Range(0,5).Select(i=>(float)Math.Clamp(charge-i,0m,1m)).ToArray();
+    internal void ResourceGauges(int hp,int maxHp,int mana,int maxMana,int guard,decimal charge)
+    {
+        var group=new VBoxContainer{Name="JaugesRessources",SizeFlagsHorizontal=SizeFlags.ExpandFill};
+        group.AddThemeConstantOverride("separation",4);Body.AddChild(group);
+        void Row(string key,string value,Color color,Action<Control,Rect2> paint)
+        {
+            var row=new HBoxContainer{Name="Jauge-"+key,SizeFlagsHorizontal=SizeFlags.ExpandFill};
+            row.AddThemeConstantOverride("separation",9);group.AddChild(row);
+            var label=Label(key,16,color);label.CustomMinimumSize=new(62,0);label.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;row.AddChild(label);
+            var track=new Control{Name="Track",CustomMinimumSize=new(64,22),SizeFlagsHorizontal=SizeFlags.ExpandFill,MouseFilter=MouseFilterEnum.Ignore};row.AddChild(track);
+            track.Draw+=()=>paint(track,new Rect2(0,Math.Max(0,(track.Size.Y-8)/2),track.Size.X,8));
+            track.Resized+=track.QueueRedraw;
+            var number=Label(value,16,Text);number.CustomMinimumSize=new(100,0);number.HorizontalAlignment=HorizontalAlignment.Right;number.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;row.AddChild(number);
+        }
+        Row("PV",$"{hp}/{maxHp}",HealthGauge.Ink(hp,maxHp),(c,r)=>HealthGauge.Paint(c,r,hp,maxHp,guard));
+        Row("PM",$"{mana}/{maxMana}",HorizonLayout.Mp,(c,r)=>{
+            c.DrawRect(r,new Color("344053"));
+            var width=r.Size.X*HealthGauge.Fraction(mana,maxMana);
+            if(width>0)c.DrawRect(new Rect2(r.Position,new Vector2(width,r.Size.Y)),HorizonLayout.Mp);
+        });
+        Row("Charge",$"{charge:0.##}/5",Gold,(c,r)=>{
+            var segments=ChargeSegments(charge);float width=(r.Size.X-4*3)/5;
+            for(int i=0;i<5;i++){
+                var cell=new Rect2(r.Position+new Vector2(i*(width+3),0),new Vector2(width,r.Size.Y));c.DrawRect(cell,new Color("344053"));
+                if(segments[i]>0)c.DrawRect(new Rect2(cell.Position,new Vector2(width*segments[i],cell.Size.Y)),Gold);
+            }
+        });
+        Field("Garde",guard.ToString(),HealthGauge.GuardInk);
+    }
     internal void StatGrid(IEnumerable<(string Name,string Value)> values)
     {
         var grid=new GridContainer{Columns=2,SizeFlagsHorizontal=SizeFlags.ExpandFill};grid.AddThemeConstantOverride("h_separation",6);grid.AddThemeConstantOverride("v_separation",6);Body.AddChild(grid);
@@ -93,9 +123,9 @@ internal partial class HorizonDialog:Control
             var number=Label(value,20,Gold,serif);number.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;number.VerticalAlignment=VerticalAlignment.Center;row.AddChild(number);
         }
     }
-    internal PanelContainer Talent(string title,string tag,string meta,string detail,Texture2D? icon,bool innate=false)
+    internal PanelContainer Talent(string title,string tag,string meta,string detail,Texture2D? icon)
     {
-        var card=new PanelContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};card.AddThemeStyleboxOverride("panel",Style(new Color(innate?"62462caa":"182031aa"),new Color(innate?"cfa86caa":"a68d5a50"),7));Body.AddChild(card);
+        var card=new PanelContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};card.AddThemeStyleboxOverride("panel",Style(new Color("182031aa"),new Color("a68d5a50"),7));Body.AddChild(card);
         var h=new HBoxContainer();h.AddThemeConstantOverride("separation",8);card.AddChild(h);
         if(icon!=null)h.AddChild(new TextureRect{Texture=icon,CustomMinimumSize=HorizonLayout.P(49,49),ExpandMode=TextureRect.ExpandModeEnum.IgnoreSize,StretchMode=TextureRect.StretchModeEnum.KeepAspectCentered,MouseFilter=MouseFilterEnum.Ignore});
         var v=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};v.AddThemeConstantOverride("separation",2);h.AddChild(v);

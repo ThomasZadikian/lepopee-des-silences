@@ -6,7 +6,6 @@ public partial class NoOoluth
     NoOoluthLab? lab;
     CanvasLayer? labCanvas;
     NativeConversationOverlay? labDialog;
-    bool labApproach;
     bool LabActive=>lab!=null;
     bool LabTalking=>labDialog?.Visible==true||labBriefingWalking;
     bool labBriefing,labBriefingWalking;
@@ -19,8 +18,7 @@ public partial class NoOoluth
     void ApproachLab()
     {
         if(!TownActive)return;
-        if(LabDoorNear){EnterLab(0,NoOoluthLabLayout.Entry);return;}
-        if(Go(NoOoluthLabLocation.DoorFoot))labApproach=true;
+        Go(NoOoluthLabLocation.DoorFoot);
     }
     void EnterLab(int floor,Vector2 at)
     {
@@ -141,10 +139,13 @@ public partial class NoOoluth
             var owned=inventory.ForestGearItems.Single();if(!inventory.EquipForest(owned.Id,"mina"))throw new Exception("Équipement antérieur non équipé.");
             NativeProfile.NoOoluth.FinishOpening();NativeProfile.NoOoluth.RememberCityArrival(2);NativeProfile.NoOoluth.RememberHotelNight(true);NativeProfile.NoOoluth.RememberMinaDreamDuel();NativeProfile.NoOoluth.RememberMinaDreamWake();SyncStoryBarriers(terrain);
             pose=GroundAt(terrain.Arrival);focus=Foot;UpdateProgress(false);
-            pose=new(NoOoluthLabLocation.DoorFoot,NoOoluthTerrain.Ground);focus=Foot;UpdateProgress(false);Layout(0,0);
+            pose=GroundAt(NoOoluthLabLocation.DoorFoot+Vector2.Down*55);focus=Foot;UpdateProgress(false);Layout(0,0);
             if(!LabDoorNear||townActors.Any(a=>a.Spec.Key=="moteno"))throw new Exception("Entrée laboratoire ou Moteno dupliqué.");
             _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
-            if(!LabActive||lab!.ResidentCount!=2||CanExplore)throw new Exception("Entrée laboratoire invalide.");
+            if(LabActive)throw new Exception("E ne doit pas entrer dans le laboratoire.");
+            if(!Go(NoOoluthLabLocation.DoorFoot))throw new Exception("Le seuil du laboratoire est inaccessible.");
+            for(int i=0;i<200&&!LabActive;i++)Tick(.05f,false);
+            if(!LabActive||lab!.ResidentCount!=2||CanExplore)throw new Exception("Entrée laboratoire par marche invalide.");
             var folder=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--noooluth-lab-capture="))?.Split('=',2)[1];
             async Task Capture(string key)
             {
@@ -241,10 +242,22 @@ public partial class NoOoluth
             for(int i=0;i<500&&LabActive;i++)exiting.Tick(.05f,currentClimate,true);
             if(LabActive)throw new Exception("Sortie par clic impossible "+exiting.Foot);
             EnterLab(0,new Vector2(835,742));
-            if(lab!.NearbyHint!="Sortie vers la cité")throw new Exception("Indication de sortie manquante.");
+            if(lab!.NearbyHint=="Sortie vers la cité")throw new Exception("La sortie ne doit plus inviter à appuyer sur E.");
+            // At y=742 the forecast station (y=665) is also 77 units away:
+            // E must retain its genuine object interaction, not exit through
+            // the door. Close the reading normally before walking to the exit.
+            var nearby=lab.NearbyHint;
             _UnhandledInput(new InputEventKey{Keycode=Key.E,Pressed=true});
-            if(LabActive||!terrain.Can(Foot)||terrain.CityExitGuardsEnabled||!NativeProfile.NoOoluth.CityLabBriefed)throw new Exception("Retour cité / quota scénario incorrect.");
-            GD.Print("LAB_EXIT_OK : marche, clic et interaction clavier après le briefing.");
+            if(!LabActive)throw new Exception("E ne doit pas sortir du laboratoire.");
+            if(nearby!=null&&!LabTalking&&!RestModal)throw new Exception("E doit conserver l’interaction avec le vrai objet voisin.");
+            if(RestModal)_UnhandledInput(new InputEventKey{Keycode=Key.Escape,Pressed=true});
+            int readingPages=0;while(LabTalking&&readingPages++<50)AdvanceLabDialog();
+            if(LabTalking||RestModal||!BaseFree)throw new Exception("La lecture voisine n’a pas rendu l’exploration.");
+            var walkOut=lab!;clickExit=walkOut.GetGlobalTransformWithCanvas()*new Vector2(835,864);
+            _UnhandledInput(new InputEventMouseButton{Pressed=true,ButtonIndex=MouseButton.Left,Position=clickExit});
+            for(int i=0;i<500&&LabActive;i++)walkOut.Tick(.05f,currentClimate,true);
+            if(LabActive||!terrain.Can(Foot)||terrain.CityExitGuardsEnabled||!NativeProfile.NoOoluth.CityLabBriefed)throw new Exception($"Retour cité / quota scénario incorrect : LabActive={LabActive}, appui={Foot}, valide={terrain.Can(Foot)}, gardes={terrain.CityExitGuardsEnabled}, briefing={NativeProfile.NoOoluth.CityLabBriefed}, intérieur={walkOut.Foot}.");
+            GD.Print("LAB_EXIT_OK : marche, clic de destination et aucune transition avec E.");
             // Climate and natural obstacles still apply. Use an actually open exit
             // in the current season rather than demanding every seam be open.
             var exit=terrain.Connections.FirstOrDefault(c=>(c.From=="city"&&c.To!="city-annex"||c.To=="city"&&c.From!="city-annex")&&terrain.Segment(GroundAt(c.Start),c.End,out _,1.3f));

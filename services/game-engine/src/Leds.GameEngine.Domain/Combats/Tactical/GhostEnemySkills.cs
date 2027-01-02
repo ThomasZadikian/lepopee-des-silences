@@ -18,7 +18,7 @@ public static class GhostEnemySkills
         skills:[TormentSkill(),SummonSkill()],mana:80,attackPower:13,defense:12,magicAttack:14,magicDefense:9,speed:15,focus:3,
         naturalEmotionalType:EmotionalType.Darkness,rarity:"Rare",authoredFinalStats:true,
         talentLoadout:new(1,1,false,"Allié tombé au combat",SideBattleRank.Middle,
-          [new("Tourment","Malédiction : −10 % de vitesse et 3 dégâts magiques par tour durant 5 tours.","Innate"),
+          [new("Tourment","Malédiction : −10 % de vitesse et 7 % des PV maximum en dégâts de ténèbres par cumul et par tour durant 5 tours.","Innate"),
            new("Allié tombé au combat","Invoque un soldat possédant 35 % des statistiques du Fantôme, sans ses talents.","Branch")]));
     public static Combatant CreateSoldier()=>Combatant.CreateEnemy(Soldier,"Allié tombé au combat","Soldier",49,
         mana:28,attackPower:5,defense:4,magicAttack:5,magicDefense:3,speed:5,focus:1,

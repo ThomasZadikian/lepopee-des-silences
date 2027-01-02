@@ -58,7 +58,7 @@ public partial class SideBattle
             float up=Mathf.Sin(Mathf.Pi*q);
             float angle=q*5+j*.7f;
             var at=origin+new Vector2(Mathf.Cos(angle)*(h*.27f+h*.42f*up)-h*.23f*up,-h*1.38f*up);
-            float side=h*.22f;
+            float side=BattleFxReadability.MediumHeight*.22f;
             float alpha=reduced?.75f:Mathf.Sin(q*Mathf.Pi)*.95f;
             DrawTextureRectRegion(tex,new Rect2(at-new Vector2(side/2,side/2),new Vector2(side,side)),
                 new Rect2((j%6)*64,0,64,64),new Color(1,1,1,alpha));
@@ -70,11 +70,11 @@ public partial class SideBattle
         if(e.SkillKey==MinaDarkTalents.VowsSkill)
         {
             if(!hit)PrayerGlyphs(origin,h,reduced?.5f:p);
-            else DarkBurst(origin,h,Math.Max(0,age),.78f);
+            else DarkBurst(origin,BattleFxReadability.MediumHeight,Math.Max(0,age),.78f);
         }
         if(e.SkillKey==MinaDarkTalents.MarkSkill&&e.TargetId is Guid id&&frames.TryGetValue(id,out var target))
         {
-            if(!hit)PaintDarkWash(origin.Lerp(target.Foot,p)-Vector2.Down*(h*.55f*Mathf.Sin(p*Mathf.Pi)),h*.42f,h*.42f,.85f);
+            if(!hit)PaintDarkWash(origin.Lerp(target.Foot,p)-Vector2.Down*(h*.55f*Mathf.Sin(p*Mathf.Pi)),BattleFxReadability.MediumHeight*.42f,BattleFxReadability.MediumHeight*.42f,.85f);
             if(hit&&e.Impacts.Any(i=>i.CombatantId==id&&i.AppliedEffects?.Any(s=>s.Key==MinaDarkTalents.MarkKey)==true))
                 DarkSeal(target.Foot,target.Bounds.Size.Y,0,ActionClock,.92f);
         }
@@ -88,24 +88,24 @@ public partial class SideBattle
                 PaintDarkWash(foot-Vector2.Down*size.Y*.48f,size.X*1.40f,size.Y*1.1f,.42f);
                 DrawTextureRect(tex,new Rect2(foot-new Vector2(size.X/2,size.Y),size),false,new Color(1,1,1,Mathf.Min(1,.50f+2*p)));
             }
-            else DarkBurst(dest.Bounds.GetCenter(),dest.Bounds.Size.Y,Math.Max(0,age),.92f);
+            else DarkBurst(dest.Bounds.GetCenter(),BattleFxReadability.MediumHeight,Math.Max(0,age),.92f);
         }
         if(e.SkillKey==MinaDarkTalents.BurstSkill&&e.TargetId is Guid sealedId&&frames.TryGetValue(sealedId,out var mark))
         {
             if(!hit)
             {
-                DarkBurst(mark.Foot-Vector2.Down*h*.30f,h*1.45f,p*.60f);
+                DarkBurst(mark.Foot-Vector2.Down*h*.30f,BattleFxReadability.MediumHeight*1.45f,p*.60f);
                 foreach(var id2 in e.ThreatenedTargetIds??[])
                     if(frames.TryGetValue(id2,out var foe))
                         for(int j=0;j<3;j++)
                         {
                             float q=Math.Max(0,p-j*.1f);
                             PaintDarkWash(mark.Foot.Lerp(foe.Bounds.GetCenter(),q)-Vector2.Down*h*.55f*Mathf.Sin(q*Mathf.Pi),
-                                h*(1.15f-.16f*j),h*(.83f-.08f*j),.84f*Mathf.Sin(q*Mathf.Pi));
+                                BattleFxReadability.MediumHeight*(1.15f-.16f*j),BattleFxReadability.MediumHeight*(.83f-.08f*j),.84f*Mathf.Sin(q*Mathf.Pi));
                         }
             }
             else foreach(var i in e.Impacts.Where(i=>i.VitalityDelta>0||i.GuardAbsorbed>0))
-                if(frames.TryGetValue(i.CombatantId,out var foe))DarkBurst(foe.Bounds.GetCenter(),foe.Bounds.Size.Y,Math.Max(0,age));
+                if(frames.TryGetValue(i.CombatantId,out var foe))DarkBurst(foe.Bounds.GetCenter(),BattleFxReadability.MediumHeight,Math.Max(0,age));
         }
         if(e.SkillKey==MinaDarkTalents.PrayerSkill)
         {
@@ -137,7 +137,7 @@ public partial class SideBattle
             }
             if(e.SkillKey!=MinaDarkTalents.VowsSkill&&e.Impacts.Any(i=>i.CombatantId==e.ActorId&&i.VitalityDelta>0
                 &&i.NonVitalityEffectsAfter?.Any(s=>s.Key==MinaDarkTalents.VowsKey)==true))
-                DarkBurst(origin,h,Math.Max(0,age),.65f);
+                DarkBurst(origin,BattleFxReadability.MediumHeight,Math.Max(0,age),.65f);
         }
     }
 }

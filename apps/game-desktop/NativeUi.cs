@@ -179,26 +179,43 @@ internal static class NativeUi
     internal static readonly Rect2 ObservationFrame=new(226,224,1220,475);
     internal const float ObservationInset=42,ObservationWidth=1100;
     internal const int ObservationFontSize=NativeTypography.Body;
+    // Short observations/confirmations should not inherit the full reading
+    // surface of a book. Size to authored lines and real choice widths, without
+    // reflowing or truncating the existing pagination.
+    internal static Rect2 ObservationBounds(string title,string text,float choiceWidth=0,string action="")
+    {
+        var font=ThemeDB.FallbackFont;
+        var lines=text.Split((char)10);
+        float body=lines.Max(line=>font.GetStringSize(line,fontSize:ObservationFontSize).X);
+        float titleWidth=Veilles.Title.GetStringSize(title,fontSize:NativeTypography.Title).X;
+        float footer=font.GetStringSize(action,fontSize:ShortcutFontSize).X;
+        float width=Mathf.Clamp(Mathf.Max(Mathf.Max(body,titleWidth),Mathf.Max(choiceWidth,footer))+ObservationInset*2,600,ObservationFrame.Size.X);
+        // Keep the established full sheet available for exceptionally long
+        // pages; ordinarily one or two lines need only the compact card.
+        float height=lines.Length>DialogueLines?ObservationFrame.Size.Y:154+Mathf.Max(1,lines.Length)*27;
+        return new Rect2((new Vector2(1672,941)-new Vector2(width,height))*.5f,new Vector2(width,height));
+    }
     internal static Rect2 ConversationChoices(Rect2 frame)
     {
-        bool observation=frame==ObservationFrame;
+        bool observation=frame!=ConversationFrame;
         float inset=observation?ObservationInset:DialogueInset;
         return new(frame.Position+new Vector2(inset,frame.Size.Y-(observation?42:35)),
             new Vector2(frame.Size.X-2*inset,observation?34:27));
     }
-    internal static int ConversationChoiceFont(Rect2 frame)=>frame==ObservationFrame?NativeTypography.Body:NativeTypography.Compact;
-    internal static void DrawObservation(CanvasItem canvas,string title,string text,string action)
+    internal static int ConversationChoiceFont(Rect2 frame)=>frame!=ConversationFrame?NativeTypography.Body:NativeTypography.Compact;
+    internal static void DrawObservation(CanvasItem canvas,string title,string text,string action,Rect2 frame)
     {
         canvas.DrawRect(new Rect2(0,0,1672,941),new Color("080b1680"));
-        DrawPanel(canvas,ObservationFrame,.98f);
-        var at=ObservationFrame.Position+new Vector2(ObservationInset,33);
-        canvas.DrawString(ThemeDB.FallbackFont,at,"OBSERVATION · LECTURE",HorizontalAlignment.Left,ObservationWidth,NativeTypography.Compact,Gold);
-        canvas.DrawString(Veilles.Title,at+new Vector2(0,51),title,HorizontalAlignment.Left,ObservationWidth,NativeTypography.Title,Gold);
-        canvas.DrawLine(at+new Vector2(0,69),at+new Vector2(ObservationWidth,69),new Color(Gold,.44f),1,true);
+        DrawPanel(canvas,frame,.98f);
+        var at=frame.Position+new Vector2(ObservationInset,26);
+        float width=frame.Size.X-2*ObservationInset;
+        canvas.DrawString(ThemeDB.FallbackFont,at,"OBSERVATION · LECTURE",HorizontalAlignment.Left,width,NativeTypography.Compact,Gold);
+        canvas.DrawString(Veilles.Title,at+new Vector2(0,30),title,HorizontalAlignment.Left,width,NativeTypography.Title,Gold);
+        canvas.DrawLine(at+new Vector2(0,40),at+new Vector2(width,40),new Color(Gold,.44f),1,true);
         int row=0;
         foreach(var line in text.Split((char)10).Take(DialogueLines))
-            canvas.DrawString(ThemeDB.FallbackFont,at+new Vector2(0,118+row++*36),line,HorizontalAlignment.Left,ObservationWidth,ObservationFontSize,Text);
-        if(action.Length>0)canvas.DrawString(ThemeDB.FallbackFont,ObservationFrame.Position+new Vector2(ObservationInset,ObservationFrame.Size.Y-22),action,HorizontalAlignment.Right,ObservationWidth,ShortcutFontSize,ShortcutInk);
+            canvas.DrawString(ThemeDB.FallbackFont,at+new Vector2(0,69+row++*27),line,HorizontalAlignment.Left,width,ObservationFontSize,Text);
+        if(action.Length>0)canvas.DrawString(ThemeDB.FallbackFont,frame.Position+new Vector2(ObservationInset,frame.Size.Y-16),action,HorizontalAlignment.Right,width,ShortcutFontSize,ShortcutInk);
     }
     internal static Vector2 ConversationTextOrigin(Rect2 frame,bool portrait)
         =>frame.Position+new Vector2(DialogueInset,0);
@@ -252,7 +269,13 @@ internal static class NativeUi
             ObservationWidth!=1100||pages.SelectMany(p=>p.Split('\n')).Any(l=>
                 body.GetStringSize(l,HorizontalAlignment.Left,-1,ObservationFontSize).X>ObservationWidth+1))
             throw new InvalidOperationException("La lecture des observations a régressé.");
-        GD.Print("NATIVE_DIALOGUE_LAYOUT_OK : dialogue compact, marges, trois lignes, pagination, choix, lecture préservée.");
+        var shortObservation=ObservationBounds("Livre I","Une écriture ancienne recouvre les pages.",300);
+        var longObservation=ObservationBounds("Livre II",pages[0],320);
+        if(shortObservation.Size.X>=ObservationFrame.Size.X||shortObservation.Size.Y>=ObservationFrame.Size.Y/2||
+            longObservation.Size.Y<=shortObservation.Size.Y||!longObservation.Encloses(ConversationChoices(longObservation))||
+            ConversationChoices(shortObservation).Size.X<300)
+            throw new InvalidOperationException("Le cadre d'observation doit s'ajuster au contenu et aux boutons.");
+        GD.Print("NATIVE_DIALOGUE_LAYOUT_OK : dialogue compact, marges, trois lignes, pagination, choix, lecture adaptative préservée.");
     }
 
     internal static void DrawConversation(CanvasItem canvas,string speaker,

@@ -110,8 +110,6 @@ public partial class TempleFern : Node2D
             NativeUi.DrawExplorationTitle(hud,"Faille des fougères");
 
             NativeUi.DrawVeilTimer(hud,veil);
-            if(!arts.BlocksMovement&&(CorridorAvailable&&(TempleAnnexLinks.Near("faille",foot,scenery.Grid)!=null||InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid))||
-                !scenery.EntranceBlocked&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)))NativeUi.DrawInteractionHint(hud,hud.Size);
             if(clock<noticeEnd)
             {
                 NativeUi.DrawPanel(hud,NativeUi.ExplorationNotification);
@@ -204,9 +202,6 @@ public partial class TempleFern : Node2D
             if(GameControls.Interact(k)&&clock<chestLockUntil)return;
             if(GameControls.Interact(k)&&FindNear() is { } find){CollectFernFind(find,true);return;}
             if(GameControls.Interact(k)&&NearbyObservation() is { } observation){GoObservation(observation);return;}
-            if(GameControls.Interact(k)&&CorridorAvailable&&TempleAnnexLinks.Near("faille",foot,scenery.Grid) is {} annex){Go(annex.Threshold);return;}
-            if(GameControls.Interact(k)&&CorridorAvailable&&InteractionApproach.Reaches(foot,scenery.Exit,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.Exit,scenery.Grid))EnterCorridor();else Go(scenery.Exit);return;}
-            if(GameControls.Interact(k)&&!scenery.EntranceBlocked&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.Entrance,scenery.Grid))ReturnToGrotto();else Go(scenery.Entrance);return;}
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {

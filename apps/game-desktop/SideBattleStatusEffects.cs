@@ -400,8 +400,8 @@ public partial class SideBattle
         if(e.Kind is "DamageOverTime" or "HealOverTime")
         {
             var amount=e.SignedPerTickAmount??(e.Kind=="DamageOverTime"?-e.PerTickAmount:e.PerTickAmount);
-            lines.Add($"{amount:+0;-0;0} PV par application (avant garde ou plafond du soin).");
-            if(e.TickIntervalTurns is int cadence)lines.Add($"Cadence : tous les {cadence} tour{(cadence>1?"s":"")}." );
+            lines.Add($"{amount:+0;-0;0} PV par application.");
+            if(e.TickIntervalTurns is int cadence)lines.Add(cadence==1?"Cadence : chaque tour.":$"Cadence : tous les {cadence} tours.");
             if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
             if(e.Key==CampaignStatusCatalog.BurningKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Burning.Magnitude} % des PV maximum par application.");
@@ -411,7 +411,8 @@ public partial class SideBattle
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Recovery.Magnitude} % des PV maximum rendus par application.");
             if(e.Key==CampaignStatusCatalog.PoisonKey)
                 lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
-            if(!e.IsPermanent)lines.Add("Les cumuls augmentent la puissance sans remettre la durée à zéro.");
+            if(e.Key==CampaignStatusCatalog.CurseKey)
+                lines.Add($"Chaque cumul : {CampaignStatusCatalog.CursePercent} % des PV maximum par application.");
         }
         foreach(var m in e.Modifiers??[])
             lines.Add($"{m.Label} : {m.Value:+0.##;-0.##;0}{(m.Unit=="Percent"?" %":m.Unit=="PercentagePoints"?" pts de %":"")}.");

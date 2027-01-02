@@ -29,7 +29,7 @@ public sealed partial class TacticalCombat : ICombatContext
         int? MaxVitalityAfter = null,
         int VitalityCapacityDelta = 0, bool CounterGuardExpired = false, CounterGuardRankChange? ForcedRankChange = null,
         bool SecondOpeningExpired = false, Guid? HallSconcesExtinguishedBy = null,
-        IReadOnlyList<PeriodicRecovery>? BleedingRecoveries = null);
+        IReadOnlyList<PeriodicRecovery>? BleedingRecoveries = null, int ManaRestored = 0);
     public sealed record PeriodicRecovery(Guid RecipientId,int Vitality,int Mana);
     private readonly HashSet<Guid> _cannotRevive = [];
     private readonly HashSet<string> _usedOnceSkillKeys = new(StringComparer.Ordinal);
@@ -504,19 +504,20 @@ public sealed partial class TacticalCombat : ICombatContext
 
         var periodicAfter = periodicBefore.Count > 0 ? PeriodicStatusSnapshot.Capture(combatant, statusClock) : null;
 
+        int manaRestored = 0;
         void RecordActivation()
         {
             var nonVitalityAfter = NonVitalityStatusSnapshot.Capture(combatant, statusClock,StatusClockFor);
             var nonVitalityChanged = NonVitalityStatusSnapshot.StateChanged(nonVitalityBefore, nonVitalityAfter);
             if (statusTicks.Count > 0 || periodicBefore.Count > 0 || nonVitalityChanged || counterGuardExpired
-                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces||bleedingRecoveries.Count>0)
+                || secondOpeningExpired || forcedRankMove is not null || tickExtinguishedSconces||bleedingRecoveries.Count>0||manaRestored>0)
                 _activationStatusTicks.Add(new ActivationTicks(combatantId, combatant.DisplayName, statusTicks,
                     periodicAfter, periodicBefore.Count > 0 ? periodicBefore : null,
                     nonVitalityChanged ? nonVitalityAfter : null,
                     nonVitalityChanged ? nonVitalityBefore : null,
                     CounterGuardExpired: counterGuardExpired, ForcedRankChange: forcedRankMove,
                     SecondOpeningExpired: secondOpeningExpired,
-                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null, BleedingRecoveries:bleedingRecoveries));
+                    HallSconcesExtinguishedBy: tickExtinguishedSconces ? combatantId : null, BleedingRecoveries:bleedingRecoveries,ManaRestored:manaRestored));
             _activationStatusTicks.AddRange(watcherPeriodicTransfers);
             _activationStatusTicks.AddRange(SpreadMinaBomb(combatant, statusTicks));
         }
@@ -552,8 +553,10 @@ public sealed partial class TacticalCombat : ICombatContext
         if (!combatant.IsDefeated && combatant.MaxMana != int.MaxValue)
         {
             var regenerated = Math.Max(1, (int)Math.Floor(combatant.MaxMana * 0.04m));
+            int manaBefore= combatant.Mana;
             combatant.GainMana(regenerated);
             SatyrTalents.PayArmor(this,combatant);
+            manaRestored=Math.Max(0,combatant.Mana-manaBefore);
         }
 
         var metronome = ApplyMetronomeIfActive(combatantId);

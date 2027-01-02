@@ -48,14 +48,14 @@ public static class CampaignStatusCatalog
     public static SkillStatusEffectSpec Burning{get;}=new(BurningKey,"Embrasement",StatusEffectKind.DamageOverTime,7,
         5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public const string BlindLabel="Aveuglement";
-    public const int CurseSpeedPenalty=10;
+    public const int CurseSpeedPenalty=10,CursePercent=7;
     public const int DazzledPenalty=15,DazzledTurns=3;
     public static SkillStatusEffectSpec Poison{get;}=new(PoisonKey,"Poison",StatusEffectKind.DamageOverTime,7,
         5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public static SkillStatusEffectSpec Slow{get;}=new(SlowKey,"Ralentissement",StatusEffectKind.StatModifier,-30,
         5*CombatTime.TicksPerTurn,Stat:CombatStat.Speed,MagnitudeIsPercentOfBaseStat:true);
-    public static SkillStatusEffectSpec Curse{get;}=new(CurseKey,"Malédiction",StatusEffectKind.DamageOverTime,3,
-        5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn);
+    public static SkillStatusEffectSpec Curse{get;}=new(CurseKey,"Malédiction",StatusEffectKind.DamageOverTime,CursePercent,
+        5*CombatTime.TicksPerTurn,CombatTime.TicksPerTurn,MagnitudeIsPercentOfMax:true);
     public static SkillStatusEffectSpec Blind{get;}=new(BlindKey,BlindLabel,StatusEffectKind.Blind,0,CombatTime.TicksPerTurn+1);
     public static SkillStatusEffectSpec Dazzled{get;}=new(DazzledKey,"Ébloui",StatusEffectKind.StatModifier,-DazzledPenalty,
         DazzledTurns*CombatTime.TicksPerTurn+1,Stat:CombatStat.Accuracy);

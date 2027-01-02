@@ -18,14 +18,12 @@ public partial class NoOoluth
         return approach.Height==level&&approach.Foot.DistanceTo(at)<=InteractionApproach.Radius&&ForestContactPath(approach.Foot,level);
     }
 
-    enum UrbanContact { None, Lab, Hotel, Citizen }
+    enum UrbanContact { None, Citizen }
     UrbanContact NearestUrbanContact()
     {
         var local=TownNear();
         if(local!=null&&chosenContact==local)return UrbanContact.Citizen;
         var contacts=new List<(UrbanContact Kind,Vector2 At)>();
-        if(LabDoorNear)contacts.Add((UrbanContact.Lab,NoOoluthLabLocation.DoorFoot));
-        if(HotelDoorNear)contacts.Add((UrbanContact.Hotel,NoOoluthHotelLayout.CityDoor));
         if(local!=null)contacts.Add((UrbanContact.Citizen,local.Pose.Foot));
         return contacts.OrderBy(c=>Foot.DistanceSquaredTo(c.At)).FirstOrDefault().Kind;
     }
@@ -35,8 +33,6 @@ public partial class NoOoluth
         // Tab selection and selected contextual Arts retain their priority.
         switch(NearestUrbanContact())
         {
-            case UrbanContact.Lab: EnterLab(0,NoOoluthLabLayout.Entry);return true;
-            case UrbanContact.Hotel: EnterHotel(0,NoOoluthHotelLayout.Entry);return true;
             case UrbanContact.Citizen when TownNear() is {} citizen: StartTownTalk(citizen);return true;
         }
         var contacts=new List<(Vector2 At,Func<bool> Use,int Priority)>();

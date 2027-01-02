@@ -65,7 +65,7 @@ public partial class SideBattle
         {
             if(!frames.TryGetValue(impact.CombatantId,out var f))continue;
             var center=f.Bounds.GetCenter()+Offset(impact.CombatantId);
-            var radius=Mathf.Clamp(f.Bounds.Size.Y*2.35f,160,360);
+            var radius=Mathf.Clamp(BattleFxReadability.MediumHeight*2.35f,160,360);
             var hue=impact.GuardAbsorbed>0&&impact.VitalityDelta==0?new Color("eabf77"):new Color("ffce96");
             DrawTextureRect(pigment,new Rect2(center-Vector2.One*radius/2,Vector2.One*radius),false,new Color(hue,strength));
         }

@@ -82,6 +82,12 @@ public partial class SideBattle
                 };
                 if(PortraitPath(seat,full)!=expected||Tex(expected).GetWidth()<=0)
                     throw new InvalidOperationException("Portrait actif modifié : "+figure+" "+full);
+                if(figure is "fantome-guerres" or "allie-tombe")
+                {
+                    var image=Tex(expected).GetImage();
+                    if(image.GetPixel(0,0).A>.1f||image.GetPixel(image.GetWidth()-1,0).A>.1f)
+                        throw new InvalidOperationException("Portrait de fantôme non détouré : "+figure+" "+full);
+                }
             }
         }
         GD.Print("CAMPAIGN_PORTRAIT_CONTRACT_OK : 15 identités et 30 chemins face/plein pied stables.");
@@ -512,18 +518,12 @@ public partial class SideBattle
         float barWidth=Math.Max(30,width-108);
         void Track(float top,int value,int max,Color color,float height,string label)
         {
-            if(label.EndsWith(" PV",StringComparison.Ordinal)||label=="K.O.")HealthGauge.Paint(this,new Rect2(x,top,barWidth,height),value,max);
+            if(label.EndsWith(" PV",StringComparison.Ordinal)||label=="K.O.")HealthGauge.Paint(this,new Rect2(x,top,barWidth,height),value,max,value>0?c.Guard:0);
             else{DrawRect(new(x,top,barWidth,height),new("393141"));
                 DrawRect(new(x,top,barWidth*Math.Clamp((float)value/Math.Max(max,1),0,1),height),color);}
             LabelAt(label,x+barWidth+5,top+height+2,15,ink,width-barWidth-5);
         }
         Track(y,life[c.Id],c.MaxVitality,HealthGauge.Ink(life[c.Id],c.MaxVitality),6,life[c.Id]>0?$"{life[c.Id]} PV":"K.O.");
-        if(c.Guard>0 && life[c.Id]>0)
-        {
-            float guardWidth=barWidth*Math.Clamp((float)c.Guard/Math.Max(c.MaxVitality,1),0,1);
-            DrawRect(new(x,y-2,guardWidth,10),new Color("ffd36d26"));
-            DrawRect(new(x,y-2,guardWidth,10),new Color("ffd66b"),false,1,true);
-        }
         if(c.MaxMana>0&&life[c.Id]>0)
         {
             // Only reveal the acting hero's committed spend. The rest of the

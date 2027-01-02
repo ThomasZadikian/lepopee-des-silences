@@ -69,7 +69,7 @@ public partial class SideBattle
                 if(burst&&hit)
                     foreach(var i in e.Impacts.Where(i=>!i.Missed&&!i.Dodged&&i.Effectiveness!="Immune"&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))
                         if(seats.Any(s=>s.Id==i.CombatantId&&!s.Ally)&&frames.TryGetValue(i.CombatantId,out var f))
-                            paint.DrawModule(this,"porteur-earth-impact",f.Foot+Offset(i.CombatantId),f.Bounds.Size.Y*1.65f,Math.Max(0,age),reduced,false,Tex);
+                            paint.DrawModule(this,"porteur-earth-impact",f.Foot+Offset(i.CombatantId),BattleFxReadability.MediumHeight*1.65f,Math.Max(0,age),reduced,false,Tex);
             }
         }
         else if(e.SkillKey==PorteurEarthTalents.Crust)
@@ -83,7 +83,7 @@ public partial class SideBattle
                     {
                         float a=j*Mathf.Tau/4+(reduced?0:ActionClock*1.25f);
                         var pos=mid+new Vector2(Mathf.Cos(a)*f.Bounds.Size.Y*.48f,Mathf.Sin(a)*f.Bounds.Size.Y*.115f);
-                        paint.DrawModule(this,"porteur-earth-crust",pos,f.Bounds.Size.Y*.76f,ActionClock,reduced,true,Tex,alpha:q*.9f);
+                        paint.DrawModule(this,"porteur-earth-crust",pos,BattleFxReadability.MediumHeight*.76f,ActionClock,reduced,true,Tex,alpha:q*.9f);
                     }
                 }
         }
@@ -96,7 +96,7 @@ public partial class SideBattle
                     var foot=f.Foot+Offset(i.CombatantId);
                     if(age>=0&&age<1.1f)
                     {
-                        paint.DrawModule(this,"porteur-earth-impact",foot,f.Bounds.Size.Y*2.15f,age,reduced,false,Tex);
+                        paint.DrawModule(this,"porteur-earth-impact",foot,BattleFxReadability.MediumHeight*2.15f,age,reduced,false,Tex);
                         if(!reduced)for(int j=0;j<10;j++)
                         {
                             float a=j*2.39996f, q=age/1.1f;

@@ -130,8 +130,6 @@ public partial class TempleGrotto : Node2D
             NativeUi.DrawExplorationTitle(hud,connected?"Grotte souterraine":"Grotte · Aperçu");
 
             NativeUi.DrawVeilTimer(hud,veil);
-            if(!arts.BlocksMovement&&connected&&inventory.Grotto.DoorUnlocked&&InteractionApproach.Reaches(foot,scenery.DoorApproach,scenery.Grid))
-                NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -232,10 +230,19 @@ public partial class TempleGrotto : Node2D
             Go(scenery.DoorApproach);for(int i=0;i<2000&&path.Count>0;i++)Tick(.04f,false);
             if(transitioning||!ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid)||NativePrologueSave.Valid(NativePrologueTravel.Destination("faille",NativePrologueTravel.FernArrival,4,campArrival)))
                 throw new InvalidOperationException("La porte ne doit pas mener à la Faille avant la scène finale.");
+            // The player was already standing at the closed door. Step
+            // back before opening it, then prove E no longer traverses it and
+            // a real approach does. No synthetic transition.
+            var approach=InteractionApproach.NearestRing(scenery.DoorApproach,82,32,foot,
+                p=>scenery.Grid.Can(p)&&ExplorationMovement.Clear(p,scenery.DoorApproach,scenery.Grid.Can)&&scenery.Grid.Path(foot,p).Length>0).First();
+            Go(approach);for(int i=0;i<2000&&path.Count>0;i++)Tick(.04f,false);
+            if(foot.DistanceTo(approach)>4)throw new InvalidOperationException("Recul devant la porte impossible.");
             inventory.Grotto.Begin();inventory.Grotto.Complete();inventory.Grotto.FinishAftermath();scenery.MarkPlantEmerged();scenery.SetRed(1);scenery.SetDoorOpen(1);
             NativePrologueTravel.BeginProof(GetTree());NativePrologueTravel.SetStage(GetTree(),"fern-enter");
             _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
-            if(!transitioning)throw new InvalidOperationException("La porte ouverte doit mener à la Faille.");
+            if(transitioning||path.Count!=0)throw new InvalidOperationException("E traverse encore la porte ouverte.");
+            Go(scenery.DoorApproach);for(int i=0;i<2000&&!transitioning&&path.Count>0;i++)Tick(.04f,false);
+            if(!transitioning)throw new InvalidOperationException("La porte ouverte doit mener à la Faille par contact.");
         }catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void PassToFolie()=>NativePrologueTravel.Pass(GetTree(),NativePrologueTravel.Destination("folie",NativePrologueTravel.FolieGrottoReturn,4,campArrival),GrottoLeg(foot,scenery.Entrance));
@@ -264,7 +271,6 @@ public partial class TempleGrotto : Node2D
         {
             if(k.IsActionPressed(GameControls.Cancel)){OpenMenu();return;}
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
-            if(GameControls.Interact(k)&&connected&&inventory.Grotto.DoorUnlocked&&InteractionApproach.Reaches(foot,scenery.DoorApproach,scenery.Grid)){if(ExplorationPassageSequence.InReach(foot,scenery.DoorApproach,scenery.Grid))EnterFern();else Go(scenery.DoorApproach);return;}
             if(GameControls.Interact(k)&&TryStoryNear())return;
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
@@ -344,8 +350,8 @@ public partial class TempleGrotto : Node2D
         scenery.FernPassageAvailable=inventory.Grotto.DoorUnlocked;
         scenery.Update(foot,focus,flip,dt);
         scenery.Life.Update(dt,foot,CanExplore&&scenery.RedMix<.01f&&!scenery.PlantEmerged);
-        doorNotice.Visible=CanExplore&&foot.DistanceTo(scenery.DoorApproach)<76;
-        doorNotice.Text=inventory.Grotto.DoorUnlocked?"Passage ouvert":"Porte fermée";
+        doorNotice.Visible=CanExplore&&!inventory.Grotto.DoorUnlocked&&foot.DistanceTo(scenery.DoorApproach)<76;
+        doorNotice.Text="Porte fermée";
         if(doorNotice.Visible)doorNotice.Position=world.Transform*scenery.DoorApproach-new Vector2(94,142);
         bool showVeil=CanExplore&&veil.Active&&!arts.IsOpen;
         veilTint.Visible=veilGround.Visible=showVeil;

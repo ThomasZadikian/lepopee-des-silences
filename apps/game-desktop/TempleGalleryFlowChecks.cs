@@ -13,7 +13,7 @@ public partial class TempleGallery
             string stage=NativePrologueTravel.Stage(GetTree());
             if(stage=="gallery-after-temple")
             {
-                Require(foot==entrance&&!galleryVeil.Unlocked&&!galleryVeil.Active&&returnBubble.Visible,
+                Require(foot==entrance&&!galleryVeil.Unlocked&&!galleryVeil.Active&&!returnBubble.Visible&&galleryPassages.Any(p=>p.Node.Visible),
                     "entrée sud sans retour automatique ni déverrouillage prématuré");
                 // Run all authored geometry and occlusion proofs in the actual
                 // connected scene, then physically enter the side room.

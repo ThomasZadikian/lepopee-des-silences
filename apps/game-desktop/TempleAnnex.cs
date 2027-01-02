@@ -111,7 +111,7 @@ public partial class TempleAnnex : Node2D
             NativeUi.DrawExplorationTitle(hud,link.Title);
 
             NativeUi.DrawVeilTimer(hud,veil);
-            if(CanExplore&&InteractionApproach.Reaches(foot,link.Exit,Grid))NativeUi.DrawInteractionHint(hud,hud.Size);
+            DrawRelicWarning();
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>arts.TogglePalette());
@@ -150,7 +150,6 @@ public partial class TempleAnnex : Node2D
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
             else if(key.IsActionPressed(GameControls.Save))ManualSave();
-            else if(GameControls.Interact(key)&&InteractionApproach.Reaches(foot,link.Exit,Grid))Go(link.Exit);
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)
         {
@@ -170,6 +169,7 @@ public partial class TempleAnnex : Node2D
     void Tick(float dt,bool controls)
     {
         elapsed+=dt;var previous=foot;
+        if(IsRelicRoom){TickRelicAmbush(dt);if(encounterOpening){Layout(0,dt);return;}}
         if(!CanExplore)gatherables?.Cancel();
         if(!CanExplore)supplyChest?.Tick(dt);
         if(CanExplore)
@@ -179,7 +179,7 @@ public partial class TempleAnnex : Node2D
             var direction=controls?ExplorationMovement.Direction():Vector2.Zero;
             if(direction!=Vector2.Zero){supplyChest?.Cancel();gatherables?.Cancel();relicPending=false;libraryPending=0;prayerPending=false;path.Clear();foot=ExplorationMovement.Move(foot,direction,185*dt,Grid.Can);}
             else foot=ExplorationMovement.Follow(foot,path,185*dt,Grid.Can,out _);
-            supplyChest?.Tick(dt);gatherables?.Tick(dt);TickLibrary();TickRelic();TickPrayer();
+            supplyChest?.Tick(dt);gatherables?.Tick(dt);TickLibrary();TickRelic(dt,previous);TickPrayer();
             if(encounterOpening)return;
             if(LibraryDialogueOpen||RelicDialogueOpen||PrayerDialogueOpen){Layout(0,dt);return;}
             if(connected&&ExplorationPassageSequence.Reached(previous,foot,link.Exit,Grid,46)){Return();return;}

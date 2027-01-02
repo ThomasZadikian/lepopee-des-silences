@@ -112,6 +112,7 @@ internal sealed partial class NoOoluthLab : Node2D
     Color terraceActorTint=new(.91f,.83f,.73f);
     readonly List<Polygon2D> windowPanes=[];
     float elapsed,stride,transitionLock;
+    NoOoluthLabLayout.Passage? touchedPassage;
     string? pending;
     int row;bool flip;
     internal int Floor {get;private set;}
@@ -119,17 +120,10 @@ internal sealed partial class NoOoluthLab : Node2D
     internal int LayerCount=>layers.Length;
     internal int ResidentCount=>residents.Count;
     internal string Title=>Floor switch{0=>"Laboratoire · Salle des prévisions",1=>"Laboratoire · Observatoire",_=>"Laboratoire · Réserves"};
-    NoOoluthLabLayout.Passage? NearbyPassage=>NoOoluthLabLayout.Passages
-        .Where(p=>p.From==Floor&&InteractionApproach.Reaches(Foot,p.At,x=>NoOoluthLabLayout.Can(Floor,x))).OrderBy(p=>Foot.DistanceSquaredTo(p.At)).FirstOrDefault();
-    (NoOoluthLabLayout.Passage? Passage,Target? Target) SelectedContact()
-    {
-        var passage=NearbyPassage;var target=Closest();
-        return passage!=null&&(target==null||Foot.DistanceSquaredTo(passage.At)<Foot.DistanceSquaredTo(target.At))?(passage,null):(null,target);
-    }
-    internal string? NearbyHint { get {var selected=SelectedContact();return selected.Passage?.Hint??selected.Target?.Hint;} }
+    internal string? NearbyHint=>Closest()?.Hint;
     void Travel(NoOoluthLabLayout.Passage passage)
     {
-        StopPath();
+        touchedPassage=null;StopPath();
         if(passage.To<0)leave();else Mount(passage.To,passage.Arrival);
     }
     record Target(string Key,string Hint,Vector2 At,Rect2 Hit,bool Npc);
@@ -145,7 +139,7 @@ internal sealed partial class NoOoluthLab : Node2D
     internal void Mount(int floor,Vector2 at)
     {
         foreach(var layer in layers){RemoveChild(layer);layer.QueueFree();}
-        Floor=floor;terraceWeather=null;windowPanes.Clear();briefing.Clear();path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;stride=0;row=0;flip=false;
+        Floor=floor;terraceWeather=null;windowPanes.Clear();briefing.Clear();path.Clear();pending=null;residents.Clear();lights.Clear();glows.Clear();weather.Clear();transitionLock=.45f;touchedPassage=null;stride=0;row=0;flip=false;
         layers=Enumerable.Range(0,16).Select(i=>new Node2D{Name=$"LabLayer{i:00}"}).ToArray();foreach(var l in layers)AddChild(l);
         plate=GD.Load<Texture2D>($"res://assets/noooluth-lab/{(floor==0?"ground":floor==1?"upper":"basement")}.webp");
         var backdrop=new Sprite2D{Texture=plate,Centered=false,Scale=NoOoluthLabLayout.Extent/plate.GetSize(),ZIndex=-2000};
@@ -247,16 +241,14 @@ internal sealed partial class NoOoluthLab : Node2D
     {
         if(GameControls.Interact(e))
         {
-            var contact=SelectedContact();
-            if(contact.Passage is {} passage){Travel(passage);return true;}
-            if(contact.Target is {} n){StopPath();interact(n.Key);return true;}
+            if(Closest() is {} n){StopPath();interact(n.Key);return true;}
         }
         if(e is not InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} mouse)return false;
         Vector2 p=GetGlobalTransformWithCanvas().AffineInverse()*mouse.Position;
         if(Floor==0&&new Rect2(735,743,200,192).HasPoint(p))
         {
             var door=NoOoluthLabLayout.Passages.Single(x=>x.To<0);
-            if(NearbyPassage==door)Travel(door);else Queue(door.At);
+            Queue(door.At);
             return true;
         }
         if(Targets().Where(t=>t.Hit.HasPoint(p)).OrderBy(t=>t.At.DistanceSquaredTo(p)).FirstOrDefault() is {} target)
@@ -333,9 +325,16 @@ internal sealed partial class NoOoluthLab : Node2D
         RenderHero(moved);WalkResidents(dt,input&&pending is null);
         if(input&&pending is {} key&&Targets().FirstOrDefault(t=>t.Key==key) is {} target&&TargetNear(target,Foot)){StopPath();interact(key);return;}
         if(input&&path.Count==0&&pending!=null)pending=null;
-        if(input&&moved&&transitionLock<=0&&NoOoluthLabLayout.Passages.FirstOrDefault(p=>p.From==Floor&&
-            (p.To<0 ? Foot.Y>=p.At.Y-18&&Mathf.Abs(Foot.X-p.At.X)<84 : p.At.DistanceTo(Foot)<22)) is {} passage)
-            Travel(passage);
+        // Preserve the short arrival lock, but remember an actual approach
+        // performed during it. A click close to the door may finish walking
+        // before the lock expires; it must not become a dead end.
+        var passage=input?NoOoluthLabLayout.Passages.FirstOrDefault(p=>p.From==Floor&&
+            (p.To<0 ? Foot.Y>=p.At.Y-18&&Mathf.Abs(Foot.X-p.At.X)<84 : p.At.DistanceTo(Foot)<22)):null;
+        if(passage==null||moved&&Foot.DistanceSquaredTo(passage.At)>before.DistanceSquaredTo(passage.At)+.001f)touchedPassage=null;
+        else if(moved&&Foot.DistanceSquaredTo(passage.At)<before.DistanceSquaredTo(passage.At)-.001f)
+            touchedPassage=passage;
+        if(touchedPassage!=null&&touchedPassage==passage&&transitionLock<=0)
+            Travel(touchedPassage);
     }
     internal void VerifyDepth()
     {

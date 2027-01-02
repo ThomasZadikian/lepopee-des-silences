@@ -419,7 +419,7 @@ internal sealed class BattlePaint
             };
             if(resource&&tracks.Any(t=>t.Recipient==track.Recipient&&t.Id==ResourceRestorationVisuals.Health)
                 &&tracks.Any(t=>t.Recipient==track.Recipient&&t.Id==ResourceRestorationVisuals.Mana))
-                at.X+=track.Id==ResourceRestorationVisuals.Health?-height*.20f:track.Id==ResourceRestorationVisuals.Mana?height*.20f:0;
+                at.X+=track.Id==ResourceRestorationVisuals.Health?-BattleFxReadability.MediumHeight*.20f:track.Id==ResourceRestorationVisuals.Mana?BattleFxReadability.MediumHeight*.20f:0;
             if(returning&&!still)
             {
                 float u=Mathf.SmoothStep(0,1,(time-start)*m.Fps/m.Frames);
@@ -440,7 +440,7 @@ internal sealed class BattlePaint
                 at-=new Vector2(0,height*.5f*(1-Mathf.SmoothStep(0,.19f,time-start)));
             var cell=new Vector2(m.Cell[0],m.Cell[1]);
             var scaleHeight=m.AlignToPath||m.Anchor is "source" or "shoulder"?(sourceHeight??height):height;
-            var width=m.WidthInHeights*BattleFxReadability.EffectHeight(scaleHeight,sourceHeight??height,m.Phase,m.Anchor);
+            var width=m.WidthInHeights*(action==CombatArts.TelekinesisSkill&&track.Id=="bear"?scaleHeight:BattleFxReadability.EffectHeight(scaleHeight,sourceHeight??height,m.Phase,m.Anchor));
             // Télékinésie's shoulder-sized familiar is not an impact burst.
             if(!(action==CombatArts.TelekinesisSkill&&track.Id=="bear"))
                 width=BattleFxReadability.Width(width,m.Phase,m.Anchor);

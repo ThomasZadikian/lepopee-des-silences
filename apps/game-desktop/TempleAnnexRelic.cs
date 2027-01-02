@@ -7,6 +7,12 @@ public partial class TempleAnnex
     readonly DialogueCursor<(string Key,string Name,string Text)> relicSpeech=new(l=>l.Text,NativeUi.Paginate);
     bool relicClaimNotice;
     bool relicPending;
+    bool relicAmbush;
+    float relicWarningTime,relicAmbushTime;
+    Vector2 relicAmbushStart,relicAmbushTarget,relicLastDirection=Vector2.Up;
+    Sprite2D? relicShadow;
+    const float RelicWarningRadius=185f,RelicAmbushDuration=1.35f;
+    const string RelicWarning="Hizumi : Je ressens un regard malveillant sur nous...";
     Vector2 relicFoot;
     Sprite2D? relicSprite;
     Button? relicMarker;
@@ -39,6 +45,13 @@ public partial class TempleAnnex
             Scale=new(.36f,.20f),Rotation=-.12f,Position=new(0,-5),Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded},
             Modulate=new Color(.73f,.70f,.63f),TextureFilter=CanvasItem.TextureFilterEnum.LinearWithMipmaps};
         relicContact.AddChild(relicSprite);relicContact.Visible=NativeProfile.Inventory.RelicAvailable;
+        // Reuse the validated enemy atlas as a dark, ground-anchored apparition.
+        // It is never a separate encounter or an item granted before victory.
+        relicShadow=new Sprite2D{Name="OmbreFantome",Texture=new AtlasTexture{
+            Atlas=GD.Load<Texture2D>("res://assets/hall-pixel/fantome-guerres.webp"),Region=new(0,0,192,144),FilterClip=true},
+            Centered=false,Scale=Vector2.One*.95f,TextureFilter=CanvasItem.TextureFilterEnum.Nearest,
+            Visible=false,Material=new CanvasItemMaterial{LightMode=CanvasItemMaterial.LightModeEnum.Unshaded}};
+        world.AddChild(relicShadow);
         relicMarker=QuestUi.CreateMarkerButton("?","Examiner la breloque",()=>
         {
             if(!connected||!CanExplore||!NativeProfile.Inventory.RelicAvailable)return;
@@ -87,8 +100,13 @@ public partial class TempleAnnex
         }
         return false;
     }
-    void TickRelic()
+    void TickRelic(float dt,Vector2 previous)
     {
+        if(!IsRelicRoom||!connected)return;
+        var motion=foot-previous;if(motion.LengthSquared()>.01f)relicLastDirection=motion.Normalized();
+        if(NativeProfile.Inventory.RelicAvailable&&!NativeProfile.Inventory.RelicDefeated&&
+            foot.DistanceTo(relicFoot)<=RelicWarningRadius&&ExplorationMovement.Clear(foot,relicFoot,Grid.Can))
+            WarnRelic();
         if(relicPending&&path.Count==0&&InteractionApproach.Reaches(foot,relicFoot,Grid)){relicPending=false;InteractRelic();}
     }
     void InteractRelic()
@@ -96,13 +114,63 @@ public partial class TempleAnnex
         if(!NativeProfile.Inventory.RelicAvailable||encounterOpening||transitioning)return;
         path.Clear();relicPending=false;arts.CancelContext();if(veil.Active)veil.Toggle();
         if(NativeProfile.Inventory.RelicDefeated){StartRelicDialogue();return;}
-        encounterOpening=true;
+        WarnRelic();
+        encounterOpening=true;relicAmbush=true;relicAmbushTime=0;
+        relicAmbushTarget=foot;
+        var forward=(relicFoot-foot).LengthSquared()>4?(relicFoot-foot).Normalized():relicLastDirection;
+        var behind=-forward;
+        // Prefer a spawn several metres behind the player and verify the
+        // actual swept floor before animating. Search shorter clear approaches
+        // only if a wall would hide the apparition.
+        var candidates=new[]{240f,210f,170f,130f,85f}.SelectMany(radius=>
+            InteractionApproach.Ring(foot,radius,24,behind)
+                .Where(p=>Grid.Can(p)&&ExplorationMovement.Clear(p,foot,Grid.Can))
+                .OrderByDescending(p=>(p-foot).Normalized().Dot(behind))).ToArray();
+        relicAmbushStart=candidates.FirstOrDefault(foot);
+        if(candidates.Length>0)
+        {
+            var rear=candidates.FirstOrDefault(p=>(p-foot).Normalized().Dot(behind)>.45f,foot);
+            if(rear!=foot)relicAmbushStart=rear;
+        }
+        PaintRelicShadow(relicAmbushStart,0);
+    }
+    void WarnRelic()
+    {
+        if(!NativeProfile.Inventory.ObserveRelicWarning())return;
+        relicWarningTime=4.5f;Save();
+    }
+    void DrawRelicWarning()
+    {
+        if(relicWarningTime<=0||RelicDialogueOpen)return;
+        NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-486)/2,hud.Size.Y-148),486,RelicWarning);
+    }
+    void PaintRelicShadow(Vector2 at,float alpha)
+    {
+        if(relicShadow==null)return;
+        relicShadow.Visible=true;
+        relicShadow.Position=at-new Vector2(96,132)*relicShadow.Scale;
+        relicShadow.ZIndex=TempleAtriumScenery.Depth(at.Y)+3;
+        relicShadow.Modulate=new Color(.12f,.15f,.23f,alpha);
+        relicShadow.FlipH=relicAmbushTarget.X>relicAmbushStart.X;
+    }
+    void TickRelicAmbush(float dt)
+    {
+        relicWarningTime=Math.Max(0,relicWarningTime-dt);
+        if(!relicAmbush)return;
+        relicAmbushTime=Math.Min(RelicAmbushDuration,relicAmbushTime+dt);
+        float appear=Mathf.Clamp(relicAmbushTime/.5f,0,1);
+        float charge=Mathf.Clamp((relicAmbushTime-.5f)/(RelicAmbushDuration-.5f),0,1);
+        float motion=charge*charge;
+        var at=relicAmbushStart.Lerp(relicAmbushTarget,motion);
+        PaintRelicShadow(at,appear*(.86f+.14f*charge));
+        if(relicAmbushTime<RelicAmbushDuration)return;
+        relicAmbush=false;relicWarningTime=0;relicShadow?.Hide();
         CallDeferred(nameof(OpenRelicBattle));
     }
     void OpenRelicBattle()
     {
         try{BattleScreen.OpenEmperorGhost(GetTree(),NativeProfile.Inventory,Checkpoint());}
-        catch(Exception ex){encounterOpening=false;GD.PushError(ex.ToString());}
+        catch(Exception ex){encounterOpening=false;relicShadow?.Hide();GD.PushError(ex.ToString());}
     }
     void StartRelicDialogue()
     {
@@ -157,8 +225,23 @@ public partial class TempleAnnex
         GD.Print("RELIC_DISTANT_MARKER_OK : repère de quête à distance, objet au sol lisible, aucun indice avant les livres.");
         Go(relicFoot);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
         if(foot.DistanceTo(relicFoot)>5)throw new Exception("Breloque inaccessible.");
+        if(!NativeProfile.Inventory.RelicWarningSeen||relicWarningTime<=0||
+            !NativePrologueInventory.Restore(NativeProfile.Inventory.Export()).RelicWarningSeen||
+            NativeProfile.Inventory.ObserveRelicWarning())throw new Exception("Avertissement de Hizumi absent, non sauvegardé ou répété.");
+        var start=foot;var before=NativeProfile.Inventory.Export();
         _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
-        if(!encounterOpening||NativeProfile.Inventory.RelicClaimed)throw new Exception("Combat de la breloque non déclenché.");
+        if(!encounterOpening||!relicAmbush||NativeProfile.Inventory.RelicClaimed||
+            relicShadow?.Visible!=true||relicAmbushStart.DistanceTo(foot)<130||
+            (relicAmbushStart-foot).Normalized().Dot(relicLastDirection)>-.35f)
+            throw new Exception("L’ombre doit apparaître à distance derrière le Porteur.");
+        for(int i=0;i<15;i++)Tick(.05f,false);
+        if(!relicAmbush||foot!=start||relicShadow?.Modulate.A<.5f||
+            !NativePrologueInventory.Equivalent(before,NativeProfile.Inventory.Export()))
+            throw new Exception("L’approche de l’ombre ne doit ni déplacer le joueur ni donner la récompense.");
+        for(int i=0;i<30&&relicAmbush;i++)Tick(.05f,false);
+        if(!encounterOpening||relicAmbush||foot!=start||relicShadow?.Visible==true)
+            throw new Exception("La charge ne déclenche pas le combat au point de contact.");
+        GD.Print("RELIC_AMBUSH_OK : avertissement unique sauvegardé, apparition arrière, charge avant combat, appui inchangé.");
     }
     internal async Task VerifyRelicDialogue(Vector2 expectedFoot,bool verifyReward=true)
     {

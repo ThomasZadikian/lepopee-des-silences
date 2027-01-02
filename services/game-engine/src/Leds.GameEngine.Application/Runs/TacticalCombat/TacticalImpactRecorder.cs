@@ -277,6 +277,11 @@ public static class TacticalImpactRecorder
                 impacts=[..impacts,..returns.Select(recovery=>new TacticalImpactDto(recovery.RecipientId,-recovery.Vitality,false,
                     PeriodicEffect:new("Plaies bénies",[recovery.RecipientId],MinaWindTalents.BlessedWounds),ManaRestored:recovery.Mana))];
 
+            if(activation.ManaRestored>0)
+                impacts=[..impacts,new TacticalImpactDto(activation.CombatantId,0,false,
+                    PeriodicEffect:new("Régénération du mana",[activation.CombatantId],"combat.mana-regeneration"),
+                    ManaRestored:activation.ManaRestored)];
+
             var detonations = activation.Ticks.Where(tick => !tick.Expired)
                 .Select(tick => tick.EffectKey == MinaCombatKit.PrimaryBomb ? "primary"
                     : tick.EffectKey.StartsWith(MinaCombatKit.SpreadBombPrefix, StringComparison.Ordinal) ? "spread" : null)

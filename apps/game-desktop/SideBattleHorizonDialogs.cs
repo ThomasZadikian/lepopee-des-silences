@@ -107,20 +107,20 @@ public partial class SideBattle
                     var skill=c.Skills.FirstOrDefault(s=>s.DisplayName==t.Name);if(skill!=null)matched.Add(skill.Key);
                     bool innate=t.Kind.Equals("innate",StringComparison.OrdinalIgnoreCase);
                     var meta=skill==null?"Passif · effet décrit":SkillMetadata(skill);
-                    dialog.Talent(t.Name,innate?"INNÉ":skill==null?"PASSIF":"TALENT",meta,BattleSkillDescriptions.WithoutBasePower(t.Detail,skill?.Magnitude?.BasePower),HorizonSkillIcon(skill?.Key??t.Name,skill?.EmotionalRegister??c.NaturalEmotionalRegister),innate);
+                    dialog.Talent(t.Name,innate?"INNÉ":skill==null?"PASSIF":"TALENT",meta,BattleSkillDescriptions.WithoutBasePower(t.Detail,skill?.Magnitude?.BasePower),HorizonSkillIcon(skill?.Key??t.Name,skill?.EmotionalRegister??c.NaturalEmotionalRegister));
                 }
                 foreach(var skill in c.Skills.Where(s=>!matched.Contains(s.Key)&&!TacticalBasicAttack.IsAnyBasicKey(s.Key)))dialog.Talent(skill.DisplayName,skill.IsUltimate?"ULTIME":"ACTION",SkillMetadata(skill),BattleSkillDescriptions.WithoutBasePower(view.SkillDescriptions?.GetValueOrDefault(skill.Key)??SkillSummary(skill),skill.Magnitude?.BasePower),HorizonSkillIcon(skill.Key,skill.EmotionalRegister));
                 if(talents.Count==0&&c.Skills.Count==0)dialog.Line("Aucun talent renseigné.");
             }
             else
             {
-                dialog.Field("Ressources",$"PV {c.CurrentVitality}/{c.MaxVitality} · PM {c.Mana}/{c.MaxMana} · Garde {c.Guard}",HorizonLayout.Hp);
-                dialog.Line($"Charge  {c.Charge:0.##}     ·     Rang  {Rank(unit.Rank)}");WriteAffinities(dialog,c);
-                if(c.EnemyTalents is {} tree){dialog.Field("Progression",tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize} talents":"Talent inné");dialog.Line($"Bonus de talents : +{unit.TalentStatBonusPercent} % · Bonus de rareté : +{c.RarityStatBonusPercent} %");}
+                dialog.ResourceGauges(c.CurrentVitality,c.MaxVitality,c.Mana,c.MaxMana,c.Guard,c.Charge);
+                dialog.Field("Rang",Rank(unit.Rank));WriteAffinities(dialog,c);
+
                 if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward)dialog.Field("Récompense",$"{reward.BaseExperience} XP de base",HorizonLayout.Muted);
             }
             if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
-            if(!player&&!guided)
+            if(!player&&!guided&&EnemiesInPlay().Count()>1)
             {
                 var row=new HFlowContainer{Name="ChoixEnnemis",SizeFlagsHorizontal=SizeFlags.ExpandFill};
                 row.AddThemeConstantOverride("h_separation",5);row.AddThemeConstantOverride("v_separation",5);dialog.Body.AddChild(row);

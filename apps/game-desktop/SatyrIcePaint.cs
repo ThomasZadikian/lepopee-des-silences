@@ -48,7 +48,7 @@ public partial class SideBattle
             // Delayed spell warning never disappears during the rotation of decorative states.
             if(effects.Any(e=>e.Key==SatyrTalents.SuspendedIce)
                 &&!(IceCast(SatyrTalents.StalactiteFall)&&cue!.TargetId==id))
-                IceCrystal(center-new Vector2(0,h*1.10f),h*.94f,.95f);
+                IceCrystal(center-new Vector2(0,h*1.10f),BattleFxReadability.MediumHeight*.94f,.95f);
             var mark=BattleStatusPaint.Selected(effects,visualClock);
             if(mark==BattleStatusPaint.Mark.FrostArmor)
             {
@@ -101,10 +101,10 @@ public partial class SideBattle
             var high=at-new Vector2(0,r.Size.Y*1.10f);
             if(release)
             {
-                if(!hit)IceCrystal(high.Lerp(at-new Vector2(0,r.Size.Y*.23f),p*p),r.Size.Y*.94f,.98f);
-                else IceFragments(at,r.Size.Y,1-tail,tail);
+                if(!hit)IceCrystal(high.Lerp(at-new Vector2(0,r.Size.Y*.23f),p*p),BattleFxReadability.MediumHeight*.94f,.98f);
+                else IceFragments(at,BattleFxReadability.MediumHeight,1-tail,tail);
             }
-            else if(!hit)IceCrystal(high,r.Size.Y*.94f*Mathf.SmoothStep(0,1,p),p);
+            else if(!hit)IceCrystal(high,BattleFxReadability.MediumHeight*.94f*Mathf.SmoothStep(0,1,p),p);
         }
         if(e.SkillKey==SatyrTalents.ManaBreath&&e.Visual=="satyr-mana-ice")
         {
@@ -121,7 +121,7 @@ public partial class SideBattle
                         DrawColoredPolygon([pos-new Vector2(0,4*q),pos+new Vector2(5*q,0),pos+new Vector2(-3,4)*q],
                             new Color(.83f,.94f,.98f,p*.9f));
                     }
-                else foreach(var f in recipients)IceFragments(f!.Bounds.GetCenter(),f.Bounds.Size.Y*.65f,1-tail,tail*.8f);
+                else foreach(var f in recipients)IceFragments(f!.Bounds.GetCenter(),BattleFxReadability.MediumHeight*.65f,1-tail,tail*.8f);
             }
         }
         if(e.SkillKey==SatyrTalents.IceBurst)
@@ -130,8 +130,8 @@ public partial class SideBattle
             {
                 if(!frames.TryGetValue(impact.CombatantId,out var f))continue;
                 var to=f.Bounds.GetCenter()+Offset(impact.CombatantId);
-                if(!hit)IceCrystal(from.Lerp(to,p)-new Vector2(0,Mathf.Sin(p*Mathf.Pi)*36),f.Bounds.Size.Y*.32f,.92f);
-                else IceFragments(to,f.Bounds.Size.Y,1-tail,tail);
+                if(!hit)IceCrystal(from.Lerp(to,p)-new Vector2(0,Mathf.Sin(p*Mathf.Pi)*36),BattleFxReadability.MediumHeight*.32f,.92f);
+                else IceFragments(to,BattleFxReadability.MediumHeight,1-tail,tail);
             }
         }
         // A plate breaks on actual state transition, including guard damage and periodic impacts.
@@ -142,7 +142,7 @@ public partial class SideBattle
             if(old>next&&hit&&frames.TryGetValue(impact.CombatantId,out var holder))
             {
                 var plates=PlatePositions(holder.Bounds);
-                for(int i=5-old;i<5-next;i++)IceFragments(plates[i]+Offset(impact.CombatantId),holder.Bounds.Size.Y*.50f,1-tail,tail);
+                for(int i=5-old;i<5-next;i++)IceFragments(plates[i]+Offset(impact.CombatantId),BattleFxReadability.MediumHeight*.50f,1-tail,tail);
             }
         }
     }

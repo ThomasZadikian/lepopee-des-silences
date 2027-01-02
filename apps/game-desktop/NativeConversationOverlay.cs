@@ -8,7 +8,9 @@ internal sealed partial class NativeConversationOverlay : Control
     internal readonly HBoxContainer Choices;
     readonly bool readingMode;
     bool Reading=>readingMode&&_portrait==null;
-    internal Rect2 Frame=>Reading?NativeUi.ObservationFrame:NativeUi.ConversationFrame;
+    internal Rect2 Frame=>Reading?NativeUi.ObservationBounds(_speaker,_text,ObservationChoiceWidth(),_action):NativeUi.ConversationFrame;
+    float ObservationChoiceWidth()=>Choices==null?0:Choices.GetChildren().OfType<Button>().Sum(button=>
+        Mathf.Max(132,ThemeDB.FallbackFont.GetStringSize(button.Text,fontSize:NativeTypography.Body).X+26))+16*Math.Max(0,Choices.GetChildCount()-1);
     string _speaker="",_text="",_action="";
     Texture2D? _portrait;
 
@@ -19,7 +21,7 @@ internal sealed partial class NativeConversationOverlay : Control
         var row=NativeUi.ConversationChoices(Frame);
         Choices=new HBoxContainer{Position=row.Position,Size=row.Size,Alignment=BoxContainer.AlignmentMode.End,
             MouseFilter=MouseFilterEnum.Ignore,Visible=false};
-        Choices.AddThemeConstantOverride("separation",Frame==NativeUi.ObservationFrame?16:12);
+        Choices.AddThemeConstantOverride("separation",Reading?16:12);
         AddChild(Choices);
     }
 
@@ -28,12 +30,13 @@ internal sealed partial class NativeConversationOverlay : Control
         var button=new NativeDialogueButton{Text=label};
         SizeChoice(button);
         button.Pressed+=choose;Choices.AddChild(button);
+        if(Reading)LayoutChoices();
         return button;
     }
 
     void SizeChoice(NativeDialogueButton button)
     {
-        bool observation=Frame==NativeUi.ObservationFrame;
+        bool observation=Reading;
         int fontSize=NativeUi.ConversationChoiceFont(Frame);
         float width=Mathf.Max(observation?132:104,
             ThemeDB.FallbackFont.GetStringSize(button.Text,HorizontalAlignment.Left,-1,fontSize).X+(observation?26:20));
@@ -44,7 +47,7 @@ internal sealed partial class NativeConversationOverlay : Control
     void LayoutChoices()
     {
         var row=NativeUi.ConversationChoices(Frame);
-        Choices.AddThemeConstantOverride("separation",Frame==NativeUi.ObservationFrame?16:12);
+        Choices.AddThemeConstantOverride("separation",Reading?16:12);
         foreach(var button in Choices.GetChildren().OfType<NativeDialogueButton>())SizeChoice(button);
         Choices.Position=row.Position;Choices.Size=row.Size;
     }
@@ -95,13 +98,13 @@ internal sealed partial class NativeConversationOverlay : Control
         if(_speaker==speaker&&_text==text&&_action==action&&_portrait==portrait)return;
         var previousFrame=Frame;
         _speaker=speaker;_text=text;_action=action;_portrait=portrait;
-        if(Frame!=previousFrame)LayoutChoices();
+        if(Reading||Frame!=previousFrame)LayoutChoices();
         QueueRedraw();
     }
     public override void _Draw()
     {
         if(pause!=null)return;
-        if(Reading)NativeUi.DrawObservation(this,_speaker,_text,_action);
+        if(Reading)NativeUi.DrawObservation(this,_speaker,_text,_action,Frame);
         else NativeUi.DrawConversation(this,_speaker,_text,_action,_portrait);
     }
 }

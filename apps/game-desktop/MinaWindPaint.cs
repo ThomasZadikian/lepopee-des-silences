@@ -82,8 +82,8 @@ public partial class SideBattle
                 foreach(var i in landed)
                 {
                     var f=frames[i.CombatantId];var at=f.Bounds.GetCenter()+Offset(i.CombatantId);
-                    paint.DrawModule(this,"porteur-wind-blade",at,f.Bounds.Size.Y,Math.Max(0,age),reduced,false,Tex);
-                    paint.DrawModule(this,"porteur-wind-blade",at+new Vector2(10,8),f.Bounds.Size.Y*.80f,Math.Max(0,age-.05f),reduced,false,Tex,angle:.8f,camera:cameraPose);
+                    paint.DrawModule(this,"porteur-wind-blade",at,BattleFxReadability.MediumHeight,Math.Max(0,age),reduced,false,Tex);
+                    paint.DrawModule(this,"porteur-wind-blade",at+new Vector2(10,8),BattleFxReadability.MediumHeight*.80f,Math.Max(0,age-.05f),reduced,false,Tex,angle:.8f,camera:cameraPose);
                 }
             }
         }
@@ -93,8 +93,8 @@ public partial class SideBattle
             foreach(var i in landed)
             {
                 var f=frames[i.CombatantId];var at=f.Bounds.GetCenter()+Offset(i.CombatantId);
-                paint.DrawModule(this,"porteur-wind-blade",at,f.Bounds.Size.Y*.83f,Math.Max(0,age),reduced,false,Tex);
-                paint.DrawModule(this,"porteur-wind-blade",at+new Vector2(8,6),f.Bounds.Size.Y*.7f,Math.Max(0,age-.05f),reduced,false,Tex,angle:.85f,camera:cameraPose);
+                paint.DrawModule(this,"porteur-wind-blade",at,BattleFxReadability.MediumHeight*.83f,Math.Max(0,age),reduced,false,Tex);
+                paint.DrawModule(this,"porteur-wind-blade",at+new Vector2(8,6),BattleFxReadability.MediumHeight*.7f,Math.Max(0,age-.05f),reduced,false,Tex,angle:.85f,camera:cameraPose);
             }
         if(hit)foreach(var i in landed.Where(i=>i.MinaDeepWound))
         {

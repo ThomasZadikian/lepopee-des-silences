@@ -138,7 +138,6 @@ public partial class TempleGallery : Node2D
             NativeUi.DrawExplorationTitle(hud,"Galerie du temple");
 
             NativeUi.DrawVeilTimer(hud,galleryVeil);
-            if(!quickGalleryArts.BlocksMovement&&connected&&TempleAnnexLinks.Near("gallery",foot,Grid)!=null)NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickGalleryArts.TogglePalette());
@@ -151,8 +150,8 @@ public partial class TempleGallery : Node2D
         notebook.BindQuests(()=>QuestRegistry.Prologue("Explorez la galerie et rejoignez l’escalier du sous-sol.",NativeProfile.Inventory,"Galerie"),()=>!dialog.Visible&&!transitioning&&quickGalleryArts?.BlocksMovement!=true);
         artsButton.Disabled=!NativeProfile.ArtsIntroduced;
         NativeUi.VerifyExplorationNavigation(notebookButton,artsButton,menuButton);
-        returnBubble=NativeUi.ExplorationButton(GameControls.Label(GameControls.Use)+" · Vestibule du temple  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
-        stairsBubble=NativeUi.ExplorationButton(GameControls.Label(GameControls.Use)+" · Escalier descendant  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
+        returnBubble=NativeUi.ExplorationButton("Vestibule du temple  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(returnPoint,RouteEnd.Return),17);
+        stairsBubble=NativeUi.ExplorationButton("Escalier descendant  ›",new Rect2(Vector2.Zero,new Vector2(260,42)),()=>Go(stairs,RouteEnd.Stair),17);
         hud.AddChild(returnBubble);hud.AddChild(stairsBubble);
         BuildPaintingUi();
         dialog=new NativeConversationOverlay(viewport);hud.AddChild(dialog);dialog.Hide();
@@ -260,9 +259,9 @@ public partial class TempleGallery : Node2D
         if(quickGalleryArts.HandleInput(e)||notebook.HandleHotkey(e)||notebook.IsOpen)return;
         if(e is InputEventKey{Pressed:true,Echo:false} k2)
         {
-            if(GameControls.Interact(k2)&&connected&&TempleAnnexLinks.Near("gallery",foot,Grid) is {} annex)Go(annex.Threshold);
-            else if(GameControls.Interact(k2)&&connected&&InteractionApproach.Reaches(foot,returnPoint,Grid))Go(returnPoint,RouteEnd.Return);
-            else if(GameControls.Interact(k2)&&InteractionApproach.Reaches(foot,stairs,Grid))Go(stairs,RouteEnd.Stair);
+            // An unconnected/closed frontier can be examined for its
+            // explanation, but E never traverses an open passage.
+            if(GameControls.Interact(k2)&&(!connected||checkingGeometry)&&InteractionApproach.Reaches(foot,stairs,Grid))StairBoundary();
             else if(GameControls.Interact(k2)&&NearPainting())Go(paintingStand,RouteEnd.Painting);
             else if(k2.IsActionPressed(GameControls.Cancel))OpenPause();
             else if(k2.IsActionPressed(GameControls.Save))OpenManualSave();
@@ -362,8 +361,9 @@ public partial class TempleGallery : Node2D
         LayoutGalleryPassages(dt,free);
         notebookButton.Visible=artsButton.Visible=menuButton.Visible=!dialog.Visible&&!transitioning;
         artsButton.Disabled=!NativeProfile.ArtsIntroduced||transitioning;
-        returnBubble.Visible=free&&connected&&InteractionApproach.Reaches(foot,returnPoint,Grid);
-        stairsBubble.Visible=free&&InteractionApproach.Reaches(foot,stairs,Grid);
+        returnBubble.Hide();
+        stairsBubble.Visible=free&&(!connected||checkingGeometry)&&InteractionApproach.Reaches(foot,stairs,Grid);
+        stairsBubble.Text="E · Escalier fermé";
         LayoutPaintingMarker(free&&quickGalleryArts?.BlocksMovement!=true);
         PutBubble(returnBubble,returnPoint);PutBubble(stairsBubble,stairs);
         RefreshDialog();hud.QueueRedraw();

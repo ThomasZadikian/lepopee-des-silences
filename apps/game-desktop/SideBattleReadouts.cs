@@ -8,6 +8,7 @@ public partial class SideBattle
     {
         // Knowledge inscriptions are still authoritative effects, and remain in
         // FeedbackTargets and the journal. Only the floating text omits them.
+        internal bool ImpactDamage=>Repeatable&&(Text.StartsWith("-")&&Text.EndsWith(" PV")||Text.EndsWith(" absorbés"));
         internal bool Floats=>EffectKey!=ThomasTalents.Analyzed&&Text!="K.O.";
         // The journal retains the signed, unit-qualified delta. On the actor the
         // damage is simply a red number, healing carries its +, and secondary
@@ -19,14 +20,13 @@ public partial class SideBattle
     internal readonly record struct ReadoutPlacement(Guid Target,int Index,ImpactLine Line,string Text,
         Rect2 Box,int Size,float Alpha,Vector2 Origin,bool Detached);
     private readonly List<ImpactGroup> readouts=[];
-    private readonly List<TacticalCombatEventDto> pendingFeedbackEvents=[];
+
     private readonly Dictionary<Guid,Rect2> pendingFeedbackAnchors=[];
     private readonly HashSet<Guid> delayedEnemyDeaths=[];
     private readonly Dictionary<(Guid Target,int Index),Rect2> stillReadoutBoxes=[];
     private bool feedbackComboContinues;
-    // The engine contact is still applied during the action. Its text only
-    // starts when the entire visual choreography (including the atlas) ended.
-    private float FeedbackStart=>Math.Max(motionDuration,impactShownAt);
+    // Feedback uses the same real contact frame as the replay and impact sound.
+    private float FeedbackStart=>impactShownAt;
     private float FeedbackAge=>elapsed-FeedbackStart;
     internal static IEnumerable<ImpactLine> ImpactLines(TacticalImpactDto h,bool groupVeil)
     {
@@ -75,9 +75,22 @@ public partial class SideBattle
             // labels precede their contextual number, then other results.
             // Keep every real repeated delta; only semantic labels are deduplicated.
             var seen=new HashSet<string>(StringComparer.Ordinal);
-            return new FeedbackTarget(g.Key,g.SelectMany(x=>x.Lines)
-                .Where(l=>l.Floats&&(l.Repeatable||seen.Add(l.Text))).ToArray());
+            var lines=g.SelectMany(x=>x.Lines).Where(l=>l.Floats&&(l.Repeatable||seen.Add(l.Text))).ToList();
+            int damage=lines.FindIndex(l=>l.ImpactDamage);
+            // Put the first real impact on the right, with its contextual label
+            // on the left at the same instant. Journal ordering remains unchanged.
+            if(damage>0)
+            {
+                var value=lines[damage];
+                lines.RemoveAt(damage);
+                lines.Insert(0,value);
+            }
+            return new FeedbackTarget(g.Key,lines.ToArray());
         }).Where(g=>g.Lines.Length>0).ToArray();
+
+    internal static bool HasAudibleImpact(TacticalCombatEventDto e)
+        =>e.Impacts.Any(i=>!i.Missed&&!i.Dodged&&i.Effectiveness!="Immune"&&
+            ((i.VitalityDelta>0&&!i.VitalityCapacityOnly)||i.GuardAbsorbed>0));
 
     internal static bool ContinuesFeedbackCombo(TacticalCombatEventDto e,TacticalCombatEventDto? next)
     {
@@ -91,7 +104,7 @@ public partial class SideBattle
     private void ResetImpactFeedback()
     {
         readouts.Clear();
-        pendingFeedbackEvents.Clear();
+
         pendingFeedbackAnchors.Clear();
         delayedEnemyDeaths.Clear();
         stillReadoutBoxes.Clear();
@@ -100,15 +113,9 @@ public partial class SideBattle
 
     private FeedbackTarget[] PrepareCueFeedback(TacticalCombatEventDto e,TacticalCombatEventDto? following)
     {
-        if(!feedbackComboContinues)ResetImpactFeedback();
-        pendingFeedbackEvents.Add(e);
+        ResetImpactFeedback();
         feedbackComboContinues=ContinuesFeedbackCombo(e,following);
-        // Every intermediate strike is still presented and replayed; only its
-        // text is deferred to the end of the contiguous authored action.
-        if(feedbackComboContinues)return [];
-        var result=FloatingFeedbackTargets(pendingFeedbackEvents);
-        pendingFeedbackEvents.Clear();
-        return result;
+        return FloatingFeedbackTargets(e);
     }
 
     internal static bool SilentTick(TacticalCombatEventDto e)
@@ -160,23 +167,37 @@ public partial class SideBattle
         for(int i=0;i<count;i++)
             if(age>=i*interval&&age<i*interval+lifetime)yield return i;
     }
+    internal static int ReadoutStartSlot(ImpactLine[] lines,int index)
+        =>index>0&&lines.Length>1&&lines[0].ImpactDamage&&!lines[1].Repeatable?index-1:index;
+    internal static int ReadoutSlotCount(ImpactLine[] lines)
+        =>lines.Length==0?0:1+ReadoutStartSlot(lines,lines.Length-1);
+    internal static IEnumerable<int> ReadoutIndices(float age,float lifetime,float interval,ImpactLine[] lines)
+    {
+        if(age<0||lifetime<=0||interval<=0)yield break;
+        for(int i=0;i<lines.Length;i++)
+        {
+            float start=ReadoutStartSlot(lines,i)*interval;
+            if(age>=start&&age<start+lifetime)yield return i;
+        }
+    }
+
     private float TargetDamageFinishedAt(Guid id)
     {
         var g=readouts.FirstOrDefault(x=>x.Target==id);
         if(g==null||impactHold<=0)return FeedbackStart;
-        var clock=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(x=>x.Lines.Length));
+        var clock=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(x=>ReadoutSlotCount(x.Lines)));
         // Numbers retain their authoritative sequence; a defeated fighter can
         // disappear only once its last numerical result has faded.
         int last=Array.FindLastIndex(g.Lines,l=>l.Repeatable);
         if(last<0)last=g.Lines.Length-1;
-        return FeedbackStart+clock.Interval*last+clock.Lifetime;
+        return FeedbackStart+clock.Interval*ReadoutStartSlot(g.Lines,last)+clock.Lifetime;
     }
 
     private readonly record struct EnemyDeathReadout(float Opacity,bool Releasing);
     private EnemyDeathReadout EnemyDeathDuringFeedback(Guid id)
     {
         if(phase!="action"||!delayedEnemyDeaths.Contains(id))return new(0,false);
-        if(feedbackComboContinues||elapsed<TargetDamageFinishedAt(id))return new(1,false);
+        if(elapsed<TargetDamageFinishedAt(id))return new(1,false);
         float release=TargetDamageFinishedAt(id);
         return new(1-Mathf.SmoothStep(0,BattleMotionTiming.FeedbackFade,elapsed-release),true);
     }
@@ -196,7 +217,7 @@ public partial class SideBattle
     private ReadoutPlacement[] PositionImpactReadouts(float age,float hold,bool still)
     {
         if(readouts.Count==0||hold<=0)return [];
-        var clock=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>g.Lines.Length));
+        var clock=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>ReadoutSlotCount(g.Lines)));
         // Keep the text in the actual screen, not in the world transform. Use
         // the last known world frame when a lethal impact removed the recipient.
         const float gap=5;
@@ -205,7 +226,7 @@ public partial class SideBattle
         var output=new List<ReadoutPlacement>();
         if(still)
             foreach(var group in readouts)
-            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,group.Lines.Length))
+            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,group.Lines))
                 if(stillReadoutBoxes.TryGetValue((group.Target,index),out var saved))used.Add(saved.Grow(gap));
         var font=ThemeDB.FallbackFont;
         for(int i=0;i<readouts.Count;i++)
@@ -225,10 +246,10 @@ public partial class SideBattle
             var anchor=g.LastWorldBounds is Rect2 world
                 ?cameraPose*new Vector2(world.GetCenter().X,world.Position.Y)
                 :new Vector2(Canvas.X*(i+1)/(readouts.Count+1),safe.End.Y-18);
-            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,g.Lines.Length))
+            foreach(int index in ReadoutIndices(age,clock.Lifetime,clock.Interval,g.Lines))
             {
                 var line=g.Lines[index];
-                float progress=Math.Clamp((age-index*clock.Interval)/clock.Lifetime,0,1);
+                float progress=Math.Clamp((age-ReadoutStartSlot(g.Lines,index)*clock.Interval)/clock.Lifetime,0,1);
                 string text=detached?g.Name+" · "+line.FloatingText:line.FloatingText;
                 var motion=ReadoutOffset(index,g.Lines[0].Repeatable,progress,still);
                 // Real amounts get larger, distinct digits; other messages remain
@@ -251,7 +272,7 @@ public partial class SideBattle
                     Math.Clamp(at.Y,safe.Position.Y,safe.End.Y-extent.Y)),extent);
                 if(still&&stillReadoutBoxes.TryGetValue((g.Target,index),out var fixedBox))
                 {
-                    output.Add(new(g.Target,index,line,text,fixedBox,size,ReadoutOpacity(progress),anchor,detached));
+                    output.Add(new(g.Target,index,line,text,fixedBox,size,(line.Repeatable?1-Mathf.SmoothStep(.70f,1,progress):ReadoutOpacity(progress)),anchor,detached));
                     continue;
                 }
                 var box=Place(wanted);
@@ -285,7 +306,7 @@ public partial class SideBattle
                 }
                 if(still)stillReadoutBoxes[(g.Target,index)]=box;
                 used.Add(box.Grow(gap));
-                output.Add(new(g.Target,index,line,text,box,size,ReadoutOpacity(progress),anchor,detached));
+                output.Add(new(g.Target,index,line,text,box,size,(line.Repeatable?1-Mathf.SmoothStep(.70f,1,progress):ReadoutOpacity(progress)),anchor,detached));
             }
         }
         return output.ToArray();

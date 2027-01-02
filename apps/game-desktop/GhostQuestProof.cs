@@ -27,15 +27,17 @@ public partial class GhostQuestProof : Node
         var clock=battle.StatusClockFor(target.Id.Value);
         resolver.Resolve(battle,ghost,GhostEnemySkills.TormentSkill(),[target]);
         var curse=target.StatusEffects.Single(e=>e.Key==GhostEnemySkills.Curse);
-        Check(curse.Magnitude==3&&curse.ExpiresAtTick-clock==5*CombatTime.TicksPerTurn&&curse.Stacks==1,"Malédiction 3 dégâts sur 5 tours.");
+        Check(curse.Magnitude==7&&curse.IsMagnitudePercentOfMax&&curse.ExpiresAtTick-clock==5*CombatTime.TicksPerTurn&&curse.Stacks==1,"Malédiction 7 % des PV maximum sur 5 tours.");
         Check(target.EffectiveSpeed<target.BaseStatSnapshot.Speed,"Malédiction ralentit.");
         resolver.Resolve(battle,ghost,GhostEnemySkills.TormentSkill(),[target]);
         Check(target.StatusEffects.Count(e=>e.Key==GhostEnemySkills.Curse)==1&&target.StatusEffects.Single(e=>e.Key==GhostEnemySkills.Curse).Stacks==2,"Malédiction cumule ses dégâts, pas le ralentissement.");
         target.DebugSetVitals(target.MaxVitality,0);
+        int expectedTick=target.PeekStatusPerTickAmount(target.StatusEffects.Single(e=>e.Key==GhostEnemySkills.Curse));
+        Check(expectedTick>0&&expectedTick!=6,"Montant projeté calculé sur les PV maximum.");
         for(int i=1;i<=5;i++)
         {
             var ticks=target.TickStatusEffects(clock+i*CombatTime.TicksPerTurn);
-            Check(ticks.Any(t=>t.EffectKey==GhostEnemySkills.Curse&&t.Amount==6)&&target.CurrentVitality==target.MaxVitality-6*i,"Tick magique fixe "+i);
+            Check(ticks.Any(t=>t.EffectKey==GhostEnemySkills.Curse&&t.Amount==expectedTick)&&target.CurrentVitality==Math.Max(0,target.MaxVitality-expectedTick*i),"Tick de ténèbres calculé "+i);
         }
         Check(!target.StatusEffects.Any(e=>e.Key==GhostEnemySkills.Curse)&&target.EffectiveSpeed==target.BaseStatSnapshot.Speed,"Malédiction expire et la vitesse revient.");
 

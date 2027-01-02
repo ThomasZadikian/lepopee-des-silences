@@ -37,9 +37,9 @@ public partial class SideBattle
                 {
                     float q=p/.65f;
                     var path=FireArc(origin,origin.Lerp(front,.5f)+Vector2.Up*sourceHeight*.88f,front,q);
-                    paint.DrawModule(this,flight,path.Point,sourceHeight*1.12f,ActionClock,reduced,true,Tex,
+                    paint.DrawModule(this,flight,path.Point,BattleFxReadability.MediumHeight*1.12f,ActionClock,reduced,true,Tex,
                         angle:path.Tangent.Angle(),camera:cameraPose);
-                    paint.DrawModule(this,"porteur-wind-front",path.Point-new Vector2(sourceHeight*.16f,0),sourceHeight,
+                    paint.DrawModule(this,"porteur-wind-front",path.Point-new Vector2(sourceHeight*.16f,0),BattleFxReadability.MediumHeight,
                         ActionClock,reduced,true,Tex,alpha:.64f,angle:-1.25f,camera:cameraPose);
                 }
                 else
@@ -52,14 +52,14 @@ public partial class SideBattle
                         var f=frames[id];var end=f.Bounds.GetCenter()+Offset(id);
                         var path=FireArc(front,front.Lerp(end,.5f)+Vector2.Up*sourceHeight*.18f,end,q);
                         WindStroke(path.Point-new Vector2(sourceHeight*.25f,0),sourceHeight*1.8f,ActionClock,.78f,path.Tangent.Angle());
-                        paint.DrawModule(this,flight,path.Point,sourceHeight*.87f,ActionClock,reduced,true,Tex,
+                        paint.DrawModule(this,flight,path.Point,BattleFxReadability.MediumHeight*.87f,ActionClock,reduced,true,Tex,
                             angle:path.Tangent.Angle(),camera:cameraPose);
                     }
                 }
             }
             if(hit)foreach(var i in e.Impacts.Where(ConfirmedWindContact))
                 if(seats.Any(s=>s.Id==i.CombatantId&&!s.Ally)&&frames.TryGetValue(i.CombatantId,out var f))
-                    paint.DrawModule(this,impact,f.Foot+Offset(i.CombatantId),f.Bounds.Size.Y,Math.Max(0,age),reduced,false,Tex);
+                    paint.DrawModule(this,impact,f.Foot+Offset(i.CombatantId),BattleFxReadability.MediumHeight,Math.Max(0,age),reduced,false,Tex);
             return;
         }
         if(e.SkillKey==PorteurWindTalents.Slash)
@@ -82,7 +82,7 @@ public partial class SideBattle
                         float dt=age-j*.13f;
                         if(dt<0||dt>.63f)continue;
                         float ang=new[]{-.43f,1.01f,-1.22f}[j];
-                        paint.DrawModule(this,"porteur-wind-blade",c+new Vector2(0,(j-1)*h*.11f),h,dt,reduced,false,Tex,camera:cameraPose,angle:ang);
+                        paint.DrawModule(this,"porteur-wind-blade",c+new Vector2(0,(j-1)*h*.11f),BattleFxReadability.MediumHeight,dt,reduced,false,Tex,camera:cameraPose,angle:ang);
                     }
                 }
             }

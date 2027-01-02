@@ -39,19 +39,26 @@ public partial class SideBattle
         if(!g.Visible)return;
         var center = portrait.GetCenter();
         float radius = portrait.Size.X/2 + 5.5f;
-        void Arc(float r,float width,Color track,Color fill,float amount)
+        void Arc(float r,float width,Color track,Color fill,float amount,float guard=0)
         {
-            void Stroke(float fraction,Color color,float thickness)
+            void Stroke(float fraction,Color color,float thickness,float offset=0)
             {
                 if (fraction <= 0) return;
                 // Left to right along the lower edge of the portrait.
-                DrawArc(center,r,Mathf.Pi*(.8f-.6f*fraction),Mathf.Pi*.8f,36,color,thickness,true);
+                DrawArc(center,r+offset,Mathf.Pi*(.8f-.6f*fraction),Mathf.Pi*.8f,36,color,thickness,true);
             }
             Stroke(1,GaugeShadow,width+2);
             Stroke(1,track,width);
             Stroke(amount,fill,width);
+            if(guard>0)
+            {
+                Stroke(guard,HealthGauge.GuardFill,width);
+                Stroke(guard,HealthGauge.GuardInk,1,-width/2+.5f);
+                Stroke(guard,HealthGauge.GuardInk,1,width/2-.5f);
+            }
         }
-        Arc(radius,4.5f,LifeTrack,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),g.Life);
+        Arc(radius,4.5f,LifeTrack,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),g.Life,
+            HealthGauge.GuardFraction(c.Guard,c.MaxVitality));
         if(g.ManaVisible)Arc(radius+5,2.5f,ManaTrack,ManaInk,g.Mana);
     }
 
@@ -83,18 +90,11 @@ public partial class SideBattle
             if(!g.Visible)continue;
             const float w=114, h=7;
             var at=new Vector2(center.X,box.End.Y-(g.ManaVisible?12:5));
-            GaugeStroke(at,w,h,g.Life,LifeTrack,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality));
+            HealthGauge.Paint(this,new Rect2(at-new Vector2(w/2,h/2),new Vector2(w,h)),c.CurrentVitality,c.MaxVitality,c.Guard);
             if(g.ManaVisible)
                 GaugeStroke(at+new Vector2(0,9),w,3,g.Mana,ManaTrack,ManaInk);
-            if(c.Guard>0)
-            {
-                float guard=Math.Clamp((float)c.Guard/Math.Max(1,c.MaxVitality),0,1);
-                var left=at-new Vector2(w/2,h/2+4);
-                var right=left+new Vector2(Math.Max(3,w*guard),0);
-                DrawLine(left,right,GaugeShadow,4);DrawLine(left,right,gold,2);
-            }
             if(g.Critical)LabelAt("◆",at.X+w/2+1,at.Y+4,11,HealthGauge.Ink(c.CurrentVitality,c.MaxVitality),16,true);
-            float baseline=at.Y-(c.Guard>0?16:12);
+            float baseline=at.Y-12;
             if(compare)
             {
                 LabelAt($"{c.CurrentVitality} PV",center.X-(c.MaxMana>0?82:40),baseline,16,ink,80,true);

@@ -227,8 +227,6 @@ public partial class ClearingIntro
         if(quickClearingArts?.HandleInput(e)==true||freeNotebook?.HandleHotkey(e)==true||freeNotebook?.IsOpen==true)return true;
         if(e.IsActionPressed(GameControls.Cancel)){OpenFreePause();return true;}
         if(e.IsActionPressed(GameControls.Save)){OpenManualSave();return true;}
-        if(GameControls.Interact(e)&&InteractionApproach.Reaches(heroFoot,CampExitPoint,navigation))
-        {GoFree(CampExitPoint);return true;}
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} click)
         {
             if(new[]{freeNotebookButton,freeArtsButton,freeMenuButton}.Any(b=>b?.GetGlobalRect().HasPoint(click.Position)==true))
@@ -290,8 +288,6 @@ public partial class ClearingIntro
         if(freePause?.Visible==true)return;
         NativeUi.DrawExplorationTitle(canvas,"La Clairière");
         NativeUi.DrawVeilTimer(canvas,freeVeil);
-        if(ExitBubbleVisible)NativeUi.DrawBubble(canvas,ExitBubbleRect.Position,ExitBubbleRect.Size.X,
-            (InteractionApproach.Reaches(heroFoot,CampExitPoint,navigation)?GameControls.Label(GameControls.Use)+" · ":"")+"Camp des fouilles  ›");
     }
 
     ExplorationPassageSequence.Walk ClearingLeg(Vector2 from,Vector2 to)=>new(world,hero,navigation,from,to,

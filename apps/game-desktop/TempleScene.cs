@@ -205,7 +205,7 @@ public partial class TempleScene : Node2D
         _prayerReadMarker=ObservationMarker.Create("Observer la statue de la prêtresse",()=>Approach(Target.Prayer));
         _gui.AddChild(_slateReadMarker);_gui.AddChild(_prayerReadMarker);
 
-        _campBubble=ButtonAt(_gui,GameControls.Label(GameControls.Use)+" · Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
+        _campBubble=ButtonAt(_gui,"Camp des fouilles  ›",Vector2.Zero,new(224,42),()=>Approach(Target.CampReturn));
         _doorBubble = ButtonAt(_gui, "E · Porte de pierre", Vector2.Zero, new(238, 42), () => Approach(Target.Door));
         _dialog=new NativeConversationOverlay(_viewportSize);
         _dialog.GuiInput+=e=>
@@ -240,14 +240,12 @@ public partial class TempleScene : Node2D
         internal string Objective=>NativeProfile.TempleDepthObjective;
         internal string Notice="";
         internal bool NoticesAllowed;
-        internal bool AnnexNear;
         internal ExplorationVeil VeilTimer=null!;
         public override void _Draw()
         {
             NativeUi.DrawExplorationTitle(this,"Le vestibule du temple");
 
             NativeUi.DrawVeilTimer(this,VeilTimer);
-            if(AnnexNear)NativeUi.DrawInteractionHint(this,Size);
             if(NoticesAllowed&&Notice.Length>0)
             {
                 NativeUi.DrawPanel(this,NativeUi.ExplorationNotification);
@@ -498,8 +496,7 @@ public partial class TempleScene : Node2D
             {
                 case var _ when GameControls.Interact(k):
                     if(FindNear() is var find&&find!=Target.None)CollectTempleFind(find,true);
-                    else if(TempleAnnexLinks.Near("temple",_player,Grid) is {} annex)WalkTo(annex.Threshold);
-                    else if(new[]{Target.Inscription,Target.Prayer,Target.Door,Target.CampReturn,Target.Hearth}
+                    else if(new[]{Target.Inscription,Target.Prayer,Target.Hearth}
                         .Where(ContactNear).OrderBy(t=>_player.DistanceSquaredTo(ContactAnchor(t))).FirstOrDefault() is var contact&&contact!=Target.None)Approach(contact);
                     break;
                 case var _ when k.IsActionPressed(GameControls.Save): OpenManualSave(); break;
@@ -609,9 +606,9 @@ public partial class TempleScene : Node2D
         _menuButton.Disabled=_notebookButton.Disabled;
         var worldFree = !TempleArrivalActive&&_panel == Target.None && !_arrived && !_notebook.IsOpen&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition;
         LayoutAtriumPassages(worldFree);
-        _campBubble.Visible=worldFree&&InteractionApproach.Reaches(_player,_start,Grid);PutBubble(_campBubble,_start);
+        _campBubble.Hide();
         _slateBubble.Visible = worldFree && ContactNear(Target.Inscription)&&!NativeProfile.Inventory.PriestessInscriptionRead;
-        _doorBubble.Visible = worldFree && InteractionApproach.Reaches(_player,_threshold,Grid);
+        _doorBubble.Hide();
         _priestessBubble.Visible=worldFree&&InteractionApproach.Reaches(_player,_priestessStand,Grid)&&!NativeProfile.Inventory.PriestessReceived;
         // An available quest is identifiable without disclosing any hidden
         // object or the actual solution. Marker follows the live camera.
@@ -631,10 +628,9 @@ public partial class TempleScene : Node2D
             worldFree&&quickTempleArts?.BlocksMovement!=true,NativeProfile.Inventory.KnowsConversation(NativeCompanionNotes.HearthSource),near:ContactNear(Target.Hearth));
         PutBubble(_slateBubble, _inscription);
         PutBubble(_doorBubble, _threshold);
-        _doorBubble.Text = GameControls.Label(GameControls.Use)+" · Passage  ›";
+        _doorBubble.Text = "Passage  ›";
         bool showHud=!_arrived&&!TempleArrivalActive&&_panel==Target.None&&!_hearthTransition;
         _status.NoticesAllowed=worldFree&&quickTempleArts?.BlocksMovement!=true;
-        _status.AnnexNear=_status.NoticesAllowed&&TempleAnnexLinks.Near("temple",_player,Grid)!=null;
         _status.Visible=showHud&&!_notebook.IsOpen;_notebookButton.Visible=showHud;_artsButton.Visible=showHud;_menuButton.Visible=showHud;
         LayoutTempleFinds();
         RefreshConversation();
@@ -687,7 +683,7 @@ public partial class TempleScene : Node2D
         _notebook.VerifyDiscoveries(false,false);
         Require(!_doorBubble.Visible&&_gui.FindChildren("*","Button",true,false).OfType<Button>()
             .Count(b=>b.Text.Contains("Passage  ›",StringComparison.Ordinal))==1,
-            "aucun raccourci de passage global, seule la bulle contextuelle subsiste");
+            "aucun raccourci de passage global, uniquement les flèches au sol");
         var direct=NativePrologueTravel.Destination("gallery",NativePrologueTravel.GalleryEntrance,4,_campArrival);
         Require(NativePrologueSave.Valid(direct)&&NativePrologueTravel.ScenePath(direct.Scene)==NativeProfile.GalleryScene&&
             !_observed&&Grid.Path(_start,_exit).Length>0,"passage possible sans énigme");
@@ -722,8 +718,10 @@ public partial class TempleScene : Node2D
         VerifyTempleLoot();
         WalkTo(_threshold);
         for(int i=0;i<480&&_path.Count>0;i++)Tick(.05f,false);
-        Require(_doorBubble.Visible&&_player.DistanceTo(_threshold)<72&&!_arrived,
-            "la bulle de passage n’apparaît qu’à proximité");
+        Require(!_doorBubble.Visible&&_player.DistanceTo(_threshold)<72&&!_arrived&&atriumPassages.Any(p=>p.Node.Visible),
+            "seules les flèches signalent le passage");
+        _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+        Require(_path.Count==0&&!_arrived,"E ne déclenche pas un raccord automatique");
         Require(_heroes.Skip(1).All(h=>!h.Visible),"seul le Porteur en exploration libre");
         GD.Print("TEMPLE_SMOKE_OK : atrium 16 couches, passage ouvert, stèle facultative, deux cadrages, chemin libre.");
     }

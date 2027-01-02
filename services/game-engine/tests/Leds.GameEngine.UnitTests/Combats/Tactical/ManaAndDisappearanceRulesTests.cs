@@ -99,16 +99,34 @@ public sealed partial class SideBattleTests
         var enemy=Combatant.Create(CombatantId.New(),"enemy","Ennemi",CombatantSide.Enemy,"Bruiser",100,100,0,0,91,0,
             speed:1,maxMana:100);
         var battle=Make([(hero,SideBattleRank.Front)],[(enemy,SideBattleRank.Front)]);
+        void Regen(Guid recipient,int amount)
+        {
+            var gains=Leds.GameEngine.Application.Runs.TacticalCombat.TacticalImpactRecorder.BuildTickEvents(battle)
+                .SelectMany(e=>e.Impacts).Where(i=>i.ManaRestored>0).ToArray();
+            if(amount==0)gains.Should().BeEmpty();
+            else
+            {
+                gains.Should().ContainSingle();
+                gains[0].CombatantId.Should().Be(recipient);
+                gains[0].ManaRestored.Should().Be(amount);
+            }
+        }
         (hero.Mana,enemy.Mana).Should().Be((98,91));
+        Regen(hero.Id.Value,4);
         battle.AdvanceToNextCombatant();
         (hero.Mana,enemy.Mana).Should().Be((98,95));
+        Regen(enemy.Id.Value,4);
         battle.AdvanceToNextCombatant();
         (hero.Mana,enemy.Mana).Should().Be((100,95));
+        Regen(hero.Id.Value,2);
         battle.AdvanceToNextCombatant();
         (hero.Mana,enemy.Mana).Should().Be((100,99));
+        Regen(enemy.Id.Value,4);
         battle.AdvanceToNextCombatant();
+        Regen(hero.Id.Value,0);
         battle.AdvanceToNextCombatant();
         (hero.Mana,enemy.Mana).Should().Be((100,100));
+        Regen(enemy.Id.Value,1);
     }
 
     [Fact]

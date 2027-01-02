@@ -23,7 +23,7 @@ public partial class SideBattle
             var box=new Rect2(foot+new Vector2(-74,7),new Vector2(148,35));
             DrawRect(box,new Color("171421df"));
             HealthGauge.Paint(this,new Rect2(box.Position+new Vector2(8,23),new Vector2(132,5)),
-                golem.Combatant.CurrentVitality,golem.Combatant.MaxVitality);
+                golem.Combatant.CurrentVitality,golem.Combatant.MaxVitality,golem.Combatant.Guard);
             LabelAt($"{golem.Combatant.CurrentVitality}/{golem.Combatant.MaxVitality} PV · {golem.Combatant.Guard} G",box.Position.X+5,box.Position.Y+17,12,ink,138,true);
             return;
         }
@@ -76,7 +76,7 @@ public partial class SideBattle
                     float q=reduced?1:Mathf.SmoothStep(0,1,p/.65f);
                     var foot=(origin+Vector2.Down*height*.4f).Lerp(mid,q)-Vector2.Down*(Mathf.Sin(q*Mathf.Pi)*height*1.15f);
                     PaintOurson(foot,height*1.60f,1-Mathf.SmoothStep(.77f,1,p));
-                    if(p>.55f)paint.DrawModule(this,"porteur-earth-impact",mid,height*2.7f,(p-.55f)*1.3f,reduced,false,Tex);
+                    if(p>.55f)paint.DrawModule(this,"porteur-earth-impact",mid,BattleFxReadability.MediumHeight*2.7f,(p-.55f)*1.3f,reduced,false,Tex);
                     foreach(var i in impacted)
                     {
                         var dest=frames[i.CombatantId].Foot;
@@ -87,7 +87,7 @@ public partial class SideBattle
                     }
                 }
                 else foreach(var i in impacted)
-                    paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,frames[i.CombatantId].Bounds.Size.Y*1.65f,Math.Max(0,age),reduced,false,Tex);
+                    paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,BattleFxReadability.MediumHeight*1.65f,Math.Max(0,age),reduced,false,Tex);
             }
         }
         if(e.SkillKey==MinaEarthTalents.Golem&&e.SpawnedId is Guid summoned)
@@ -105,7 +105,7 @@ public partial class SideBattle
                     var size=texture.GetSize()*(h/texture.GetHeight());
                     if(q<.35f)PaintOurson(foot,height*.7f,1-q/.35f);
                     DrawTextureRect(texture,new Rect2(foot-new Vector2(size.X/2,size.Y),size),false,new Color(1,1,1,q));
-                    paint.DrawModule(this,"porteur-earth-impact",foot,height*2,ActionClock,reduced,false,Tex);
+                    paint.DrawModule(this,"porteur-earth-impact",foot,BattleFxReadability.MediumHeight*2,ActionClock,reduced,false,Tex);
                 }
             }
         }
@@ -113,18 +113,18 @@ public partial class SideBattle
         {
             if(e.SkillKey==MinaEarthTalents.Burst)
             {
-                paint.DrawModule(this,"porteur-earth-impact",old.Foot,height*2.7f,ActionClock,reduced,false,Tex);
+                paint.DrawModule(this,"porteur-earth-impact",old.Foot,BattleFxReadability.MediumHeight*2.7f,ActionClock,reduced,false,Tex);
                 if(!hit)foreach(var i in impacted)
                     for(int j=0;j<4;j++)
                         EarthRock(j,old.Foot.Lerp(frames[i.CombatantId].Foot,p)+new Vector2(j*10,-height*Mathf.Sin(Mathf.Pi*p)),height*.27f,height*.35f,1,1);
                 if(hit)foreach(var i in impacted)
-                    paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,frames[i.CombatantId].Bounds.Size.Y*1.65f,Math.Max(0,age),reduced,false,Tex);
+                    paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,BattleFxReadability.MediumHeight*1.65f,Math.Max(0,age),reduced,false,Tex);
             }
             else
             {
                 PaintOurson(old.Foot.Lerp(origin+Vector2.Down*height*.5f,p),height*Mathf.Lerp(1.3f,.5f,p));
                 if(hit)foreach(var i in e.Impacts.Where(i=>i.GuardGranted>0&&frames.ContainsKey(i.CombatantId)))
-                    paint.DrawModule(this,"blueguard",frames[i.CombatantId].Bounds.GetCenter(),frames[i.CombatantId].Bounds.Size.Y,Math.Max(0,age),reduced,false,Tex);
+                    paint.DrawModule(this,"blueguard",frames[i.CombatantId].Bounds.GetCenter(),BattleFxReadability.MediumHeight,Math.Max(0,age),reduced,false,Tex);
             }
         }
         if(e.MinaSupportId is Guid support&&frames.TryGetValue(support,out var sf))
@@ -136,7 +136,7 @@ public partial class SideBattle
                 PaintOurson(OursonAnchor(sf).Lerp(dest,q)-Vector2.Down*(Mathf.Sin(q*Mathf.Pi)*height*.6f),sf.Bounds.Size.Y*(.5f+.45f*q));
             }
             else foreach(var i in e.Impacts.Where(i=>frames.ContainsKey(i.CombatantId)&&(i.AppliedEffects?.Count>0||i.VitalityDelta>0||i.GuardAbsorbed>0)))
-                paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,height*.95f,Math.Max(0,age),reduced,false,Tex,alpha:.60f);
+                paint.DrawModule(this,"porteur-earth-impact",frames[i.CombatantId].Foot,BattleFxReadability.MediumHeight*.95f,Math.Max(0,age),reduced,false,Tex,alpha:.60f);
         }
     }
 }

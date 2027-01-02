@@ -18,7 +18,7 @@ public partial class SideBattle
         var center=anchors.Aggregate(Vector2.Zero,(a,b)=>a+b)/anchors.Length;
         float radius=anchors.Max(a=>Math.Max(Math.Abs(a.X-center.X),Math.Abs(a.Y-center.Y)*2.65f))+source.Bounds.Size.Y*.38f;
         var at=start.Lerp(center,Mathf.SmoothStep(0,1,p));
-        var size=new Vector2(Mathf.Lerp(source.Bounds.Size.Y*.45f,radius*2.38f,p),Mathf.Lerp(source.Bounds.Size.Y*.16f,radius*.81f,p));
+        var size=new Vector2(Mathf.Lerp(BattleFxReadability.MediumHeight*.45f,radius*2.38f,p),Mathf.Lerp(BattleFxReadability.MediumHeight*.16f,radius*.81f,p));
         float a=!hit?Mathf.SmoothStep(0,.15f,p):1-Mathf.SmoothStep(0,.62f,ActionClock-ActionContact);
         DrawTextureRect(Tex("combat-illustre/art/hizumi-light-halo.webp"),new Rect2(at-size/2,size),false,new Color(1,1,1,a*.93f));
     }

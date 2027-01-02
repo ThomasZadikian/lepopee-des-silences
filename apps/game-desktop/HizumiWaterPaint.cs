@@ -28,6 +28,7 @@ public partial class SideBattle
     }
     private void WaterSplash(Vector2 center,float h,float p)
     {
+        h=BattleFxReadability.MediumHeight;
         if(p<0||p>=1)return;
         for(int i=0;i<12;i++)
         {
@@ -40,14 +41,15 @@ public partial class SideBattle
     {
         p=Mathf.Clamp(p,0,1);
         float q=Mathf.SmoothStep(0,1,p);
+        float fx=BattleFxReadability.MediumHeight;
         for(int i=3;i>=1;i--)
         {
             float v=Math.Max(0,q-i*.075f);
             var point=from.Lerp(to,v)-new Vector2(0,Mathf.Sin(Mathf.Pi*v)*h*.35f);
-            WaterTexture("goutte",point,new Vector2(h*.075f,h*.14f),.5f-i*.095f);
+            WaterTexture("goutte",point,new Vector2(fx*.075f,fx*.14f),.5f-i*.095f);
         }
         WaterTexture("bulle",from.Lerp(to,q)-new Vector2(0,Mathf.Sin(Mathf.Pi*q)*h*.35f),
-            new Vector2(h*.52f,h*.52f),.98f);
+            new Vector2(fx*.52f,fx*.52f),.98f);
     }
     // Approved 01B and low 05A from the actual arena anchors. Contact feedback
     // uses only recipients confirmed by the replay, never a new simulated effect.
@@ -70,7 +72,7 @@ public partial class SideBattle
                 if(frames.TryGetValue(e.ActorId,out var own))
                 {
                     var foot=own.Foot;
-                    if(!hit)WaterTexture("goutte",foot-new Vector2(0,h*1.5f*(1-progress)),new Vector2(h*.17f,h*.26f),.96f);
+                    if(!hit)WaterTexture("goutte",foot-new Vector2(0,h*1.5f*(1-progress)),new Vector2(BattleFxReadability.MediumHeight*.17f,BattleFxReadability.MediumHeight*.26f),.96f);
                     else WaterSplash(foot,h,reduced?.35f:after/.65f);
                 }
                 break;
@@ -84,8 +86,8 @@ public partial class SideBattle
                 float a=hit?1-Mathf.SmoothStep(0,.68f,after):Mathf.SmoothStep(0,.12f,progress);
                 var centerY=(top+bottom)*.5f;
                 for(int j=0;j<3;j++)
-                    WaterTexture("remous",new(x-h*(.7f+j*.71f),bottom-h*.45f+j*h*.06f),new Vector2(h*2.4f,h*.75f),a*(.36f-j*.07f));
-                WaterTexture("vague-a",new(x,centerY),new Vector2(h*3.4f,(bottom-top)*1.12f),a*.94f);
+                    WaterTexture("remous",new(x-h*(.7f+j*.71f),bottom-h*.45f+j*h*.06f),new Vector2(BattleFxReadability.MediumHeight*2.4f,BattleFxReadability.MediumHeight*.75f),a*(.36f-j*.07f));
+                WaterTexture("vague-a",new(x,centerY),new Vector2(BattleFxReadability.MediumHeight*3.4f,(bottom-top)*1.12f),a*.94f);
                 foreach(var i in e.Impacts.Where(i=>i.GuardGranted>0&&frames.ContainsKey(i.CombatantId)))
                     if(!hit&&frames[i.CombatantId].Foot.X<x)
                         DrawWaterWard(frames[i.CombatantId].Bounds,ActionClock);

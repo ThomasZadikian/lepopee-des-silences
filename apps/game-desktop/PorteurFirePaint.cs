@@ -11,7 +11,7 @@ public partial class SideBattle
     private void FireProjectile(Vector2 from,Vector2 control,Vector2 to,float p,float height)
     {
         var path=FireArc(from,control,to,Mathf.Clamp(p,0,1));
-        paint.DrawModule(this,"perce-night-flight",path.Point,height,.17f+.22f*p,reduced,false,Tex,
+        paint.DrawModule(this,"perce-night-flight",path.Point,BattleFxReadability.MediumHeight,.17f+.22f*p,reduced,false,Tex,
             angle:path.Tangent.Angle(),camera:cameraPose);
     }
     private void DrawPorteurFireAction(TacticalCombatEventDto e,Vector2 origin,float sourceHeight)
@@ -29,14 +29,14 @@ public partial class SideBattle
         if(e.SkillKey==PorteurFireTalents.Veille)
         {
             if(!reduced&&!hit)
-                paint.DrawModule(this,"satyr-fire-orb",origin,sourceHeight*.8f,ActionClock,reduced,true,Tex);
+                paint.DrawModule(this,"satyr-fire-orb",origin,BattleFxReadability.MediumHeight*.8f,ActionClock,reduced,true,Tex);
             if(hit)
             {
                 float t=ActionClock-ActionContact;
                 foreach(var id in ids)
                 {
                     var f=frames[id];var foot=f.Foot+Offset(id);
-                    paint.DrawModule(this,"perce-night-burn",foot,f.Bounds.Size.Y*1.65f,t,reduced,false,Tex,
+                    paint.DrawModule(this,"perce-night-burn",foot,BattleFxReadability.MediumHeight*1.65f,t,reduced,false,Tex,
                         alpha:.54f,aspectY:.24f);
                 }
             }
@@ -66,18 +66,18 @@ public partial class SideBattle
             float t=ActionClock-ActionContact;
             if(celestial)
             {
-                paint.DrawModule(this,"perce-night-burn",apex+new Vector2(0,sourceHeight*.36f),sourceHeight*1.8f,t,reduced,false,Tex);
-                paint.DrawModule(this,"satyr-fire-impact",apex,sourceHeight*2.6f,t,reduced,false,Tex);
+                paint.DrawModule(this,"perce-night-burn",apex+new Vector2(0,sourceHeight*.36f),BattleFxReadability.MediumHeight*1.8f,t,reduced,false,Tex);
+                paint.DrawModule(this,"satyr-fire-impact",apex,BattleFxReadability.MediumHeight*2.6f,t,reduced,false,Tex);
             }
             else foreach(var id in ids)
             {
                 if(!e.Impacts.Any(i=>i.CombatantId==id&&!i.Missed&&!i.Dodged&&(i.VitalityDelta>0||i.GuardAbsorbed>0)))continue;
-                var f=frames[id];paint.DrawModule(this,"perce-night-burn",f.Foot+Offset(id),f.Bounds.Size.Y,t,reduced,false,Tex);
+                var f=frames[id];paint.DrawModule(this,"perce-night-burn",f.Foot+Offset(id),BattleFxReadability.MediumHeight,t,reduced,false,Tex);
             }
             foreach(var id in ids)
             {
                 if(!e.Impacts.Any(i=>i.CombatantId==id&&i.AppliedEffects?.Any(s=>s.Key==CampaignStatusCatalog.DazzledKey)==true))continue;
-                var f=frames[id];paint.DrawModule(this,"satyr-fire-impact",f.Bounds.GetCenter()+Offset(id),f.Bounds.Size.Y,t,reduced,false,Tex,alpha:.78f);
+                var f=frames[id];paint.DrawModule(this,"satyr-fire-impact",f.Bounds.GetCenter()+Offset(id),BattleFxReadability.MediumHeight,t,reduced,false,Tex,alpha:.78f);
             }
         }
     }

@@ -97,7 +97,8 @@ internal static class BattleMotionTiming
         float scale=reduced?1:MotionScale;
         float motion=(reduced?t.Duration:Math.Max(t.Duration,atlasEnd))*scale;
         float contact=t.Contact*scale;
-        var groups=(cueFeedback??SideBattle.FloatingFeedbackTargets(e)).Select(g=>g.Lines.Length).ToArray();
+        var feedback=cueFeedback??SideBattle.FloatingFeedbackTargets(e);
+        var groups=feedback.Select(g=>g.Lines.Length).ToArray();
         // One independent sequence per recipient, simultaneously. The longest
         // sequence dictates the reading window, not the sum of everyone else's
         // messages. Reduced motion uses exactly the same reading clock.
@@ -105,11 +106,12 @@ internal static class BattleMotionTiming
         int longest=groups.Length==0?0:groups.Max();
         float lineLifetime=longest==1?(continuingCombo?1.35f:automatic?1.60f:1.75f)+(groups.Length>1?.32f:0):
             continuingCombo?.83f:automatic?.92f:1.01f;
+        int slots=feedback.Length==0?0:feedback.Max(g=>SideBattle.ReadoutSlotCount(g.Lines));
         float read=longest==0?(SideBattle.ArtResult(e)!=null?1.65f:0):
-            lineLifetime*(1+(longest-1)*ReadoutStartRatio);
-        // The entire animation precedes feedback (not just the contact).
+            lineLifetime*(1+(slots-1)*ReadoutStartRatio);
+        // Feedback begins at the impact contact, while choreography continues.
         // Each line keeps its lifetime, while later lines start sooner.
-        float feedbackUntil=motion+read+FeedbackFade;
+        float feedbackUntil=Math.Max(motion,contact+read)+FeedbackFade;
         float rest=continuingCombo?.20f:automatic?.52f:.65f;
         return new(motion,contact,read,feedbackUntil,rest,scale);
     }
@@ -134,7 +136,7 @@ internal static class BattleMotionTiming
         var longCast=Present(group,3.8f,false);
         var reducedCast=Present(group,3.8f,true);
         if(shortCast.Motion<For(strike,false).Duration*1.20f || shortCast.Total-shortCast.Contact<2.35f || shortCast.ImpactHold<1.6f ||
-            longCast.Total-longCast.Motion<.75f || reducedCast.Total-reducedCast.Contact<2.25f)
+            longCast.Total-longCast.Motion<.60f || reducedCast.Total-reducedCast.Contact<2.25f)
             throw new Exception("Le combat doit ralentir ses gestes et garder un vrai temps de respiration après les impacts.");
         bool Close(float a,float b)=>Math.Abs(a-b)<.0001f;
         var combo=Present(impact,.3f,false,true);
@@ -142,20 +144,20 @@ internal static class BattleMotionTiming
             !Close(longCast.Motion,3.8f*MotionScale)||longCast.ImpactHold<=shortCast.ImpactHold||
             reducedCast.Motion!=.38f||reducedCast.Contact!=.205f||reducedCast.ImpactHold!=longCast.ImpactHold||
             shortCast.Rest<.6f||reducedCast.Rest!=shortCast.Rest||combo.Rest>=shortCast.Rest||combo.ImpactHold<1.35f||
-            FeedbackOpacity(shortCast.Motion+shortCast.ImpactHold-.01f,shortCast.FeedbackUntil,FeedbackFade)<.99f||
+            FeedbackOpacity(shortCast.Contact+shortCast.ImpactHold-.01f,shortCast.FeedbackUntil,FeedbackFade)<.99f||
             FeedbackOpacity(shortCast.FeedbackUntil+.2f,shortCast.FeedbackUntil,FeedbackFade)!=0||
-            longCast.FeedbackUntil<longCast.Motion+FeedbackFade-.001f)
+            longCast.FeedbackUntil<longCast.Motion-.001f)
             throw new Exception("Les poses et atlas doivent rester synchronisés, la lecture entière et le repos sans bandeau.");
         var detailed=impact with{Impacts=[new(id,12,false,Effectiveness:"Weak",Critical:true)]};
         var staged=Present(detailed,3.8f,false);
         var visible=SideBattle.FloatingFeedbackTargets(detailed).Single().Lines;
-        var clock=ReadoutClock(staged.ImpactHold,visible.Length);
-        var ready=ReadoutClock(Present(detailed,3.8f,true).ImpactHold,visible.Length);
-        if(!Close(staged.FeedbackUntil,staged.Motion+staged.ImpactHold+FeedbackFade)||
+        var clock=ReadoutClock(staged.ImpactHold,SideBattle.ReadoutSlotCount(visible));
+        var ready=ReadoutClock(Present(detailed,3.8f,true).ImpactHold,SideBattle.ReadoutSlotCount(visible));
+        if(!Close(staged.FeedbackUntil,Math.Max(staged.Motion,staged.Contact+staged.ImpactHold)+FeedbackFade)||
             !Close(clock.Lifetime,1.01f)||clock.Interval>=clock.Lifetime||clock.Interval<=0||
             clock!=ready||staged.ImpactHold>=visible.Length*clock.Lifetime||
-            !visible.Select(l=>l.FloatingText).SequenceEqual(["Faible","✦ Coup critique","12"]))
-            throw new Exception("Le geste entier doit précéder les dégâts, puis les mentions se chevaucher sans raccourcir leur lecture.");
+            !visible.Select(l=>l.FloatingText).SequenceEqual(["12","Faible","✦ Coup critique"]))
+            throw new Exception("Le chiffre et la faiblesse doivent commencer au contact, sans raccourcir leur lecture.");
         Godot.GD.Print("COMBAT_PRESENTATION_PACING_OK : gestes et effets ralentis de 28 %, lecture, fondu et repos distincts, mode réduit.");
         Godot.GD.Print("SIDE_BATTLE_TIMING_OK");
     }

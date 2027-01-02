@@ -42,8 +42,6 @@ internal sealed partial class NoOoluthHotel : Node2D
     internal Vector2 Foot {get;private set;}
     internal bool NearStair=>Floor==0 ? Foot.DistanceTo(NoOoluthHotelLayout.GroundStairs)<28 :
         Foot.Y<=344&&Mathf.Abs(Foot.X-NoOoluthHotelLayout.UpperStairs.X)<57;
-    bool StairInReach=>InteractionApproach.Reaches(Foot,Floor==0?NoOoluthHotelLayout.GroundStairs:NoOoluthHotelLayout.UpperStairs,p=>NoOoluthHotelLayout.Can(Floor,p));
-    bool ExitInReach=>Floor==0&&InteractionApproach.Reaches(Foot,NoOoluthHotelLayout.Exit,p=>NoOoluthHotelLayout.Can(Floor,p));
     // Speaking over the receptionist's own counter is legitimate; do not
     // allow a dialogue through any other furniture or a bedroom wall.
     bool ResidentContact(Resident n,Vector2 from)=>n.Floor==Floor&&InteractionApproach.Reaches(from,n.Foot,p=>
@@ -57,8 +55,6 @@ internal sealed partial class NoOoluthHotel : Node2D
         foreach(var loot in new[]{"crystal","apple"}.Where(LootNear))
             contacts.Add(new(loot=="crystal"?CrystalFoot:AppleReach,"Ramasser",()=>CollectLoot(loot)));
         if(NearestResident is {} n)contacts.Add(new(n.Foot,"Parler à "+n.Name,()=>{StopPath();dialogue(n.Id);return true;}));
-        if(ExitInReach)contacts.Add(new(NoOoluthHotelLayout.Exit,"Sortir vers la cité",()=>{leave();return true;}));
-        if(StairInReach)contacts.Add(new(Floor==0?NoOoluthHotelLayout.GroundStairs:NoOoluthHotelLayout.UpperStairs,Floor==0?"Monter à l’étage":"Descendre à l’accueil",()=>{ChangeFloor();return true;}));
         return contacts.OrderBy(c=>Foot.DistanceSquaredTo(c.Anchor)).FirstOrDefault();
     }
     internal string? NearbyHint=>SelectedContact()?.Hint;

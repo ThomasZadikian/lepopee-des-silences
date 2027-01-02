@@ -140,9 +140,6 @@ public partial class TempleLentilles : Node2D
             NativeUi.DrawExplorationTitle(hud,"Chambre des lentilles voilées");
 
             NativeUi.DrawVeilTimer(hud,lensVeil);
-            if(PuzzleFree&&!quickArts.BlocksMovement&&connected&&(InteractionApproach.Reaches(foot,entrance,Grid)||
-                CanEnterFolie&&InteractionApproach.Reaches(foot,exit,Grid)||NativeProfile.ArtsIntroduced&&TempleAnnexLinks.Near("lentilles",foot,Grid)!=null))
-                NativeUi.DrawInteractionHint(hud,hud.Size);
         };
         notebookButton=NativeUi.ExplorationButton("Carnet",NativeUi.NotebookSlot);
         artsButton=NativeUi.ExplorationButton("Arts",NativeUi.ArtsSlot,()=>quickArts.TogglePalette());artsButton.Disabled=!NativeProfile.ArtsIntroduced;
@@ -203,12 +200,7 @@ public partial class TempleLentilles : Node2D
         {
             if(key.IsActionPressed(GameControls.Cancel))OpenMenu();
             if(key.IsActionPressed(GameControls.Save))OpenManualSave();
-            if(GameControls.Interact(key)&&connected&&NativeProfile.ArtsIntroduced&&TempleAnnexLinks.Near("lentilles",foot,Grid) is {} annex)Go(annex.Threshold);
-            else if(GameControls.Interact(key)&&!TryPuzzleNear()&&connected)
-            {
-                if(InteractionApproach.Reaches(foot,entrance,Grid))Go(entrance);
-                else if(CanEnterFolie&&InteractionApproach.Reaches(foot,exit,Grid))Go(exit);
-            }
+            if(GameControls.Interact(key))TryPuzzleNear();
         }
         if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left} m)
             {
@@ -300,7 +292,7 @@ public partial class TempleLentilles : Node2D
         {
             folieMarker?.Update(arrivalClock,connected&&CanEnterFolie&&PuzzleFree);LayoutLensPassages();
             LayoutPuzzleHints();LayoutRatHint();supplyChest?.Layout();RenderLessonEffects();NativeBlessingAura.Place(blessingAura,hero,arrivalClock,reduced);
-            returnBubble.Visible=connected&&!dialog.Visible&&!notebook.IsOpen&&!transitioning&&!PuzzleBusy&&InteractionApproach.Reaches(foot,entrance,Grid);
+            returnBubble.Hide();
             var p=world.Transform*(entrance-new Vector2(0,110));
             returnBubble.Position=new(Mathf.Clamp(p.X-122,24,viewport.X-269),Mathf.Clamp(p.Y,115,viewport.Y-145));
         }

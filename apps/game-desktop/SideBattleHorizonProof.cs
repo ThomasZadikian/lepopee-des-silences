@@ -128,6 +128,15 @@ public partial class SideBattle
                 throw new Exception("Les statistiques doivent tenir dans des lignes à deux valeurs.");
             horizonDialog!.Tabs["Talents"].EmitSignal(Button.SignalName.Pressed);await Draw("09-six-talents");
             if(horizonDialog!.Body.GetChildren().OfType<PanelContainer>().Count()<6||roster.Single(u=>u.Combatant.Id==target).Combatant.EnemyTalents?.Talents.Count!=6)throw new Exception($"Les six talents ne sont pas présentés : cards={horizonDialog.Body.GetChildren().OfType<PanelContainer>().Count()}, inspecting={inspecting}, target={target}, tab={horizonTab}.");
+            var talentCards=horizonDialog.Body.GetChildren().OfType<PanelContainer>().ToArray();
+            if(talentCards.Select(c=>((StyleBoxFlat)c.GetThemeStylebox("panel")).BgColor).Distinct().Count()!=1)
+                throw new Exception("Un talent ne doit pas être surligné automatiquement.");
+            horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
+            var gauges=horizonDialog.Body.GetNode<VBoxContainer>("JaugesRessources");
+            if(gauges.GetChildren().Count!=3||horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Progression")!=null||
+                !HorizonDialog.ChargeSegments(2.4m).SequenceEqual(new[]{1f,1f,.4f,0f,0f}))
+                throw new Exception("Les trois jauges du dossier, les cinq paliers de charge ou la suppression de Progression ont régressé.");
+            await Draw("09c-jauges-dossier");
             KeyPress(Key.Escape);if(HorizonModalOpen||panel!=""||view.RoundNumber!=round||Active!.Combatant.Mana!=mana)throw new Exception("La fiche consomme une action.");
             // The detailed status view is now a fourth tab of the SAME dossier.
             // Clicking a badge opens that tab directly even during target selection.
@@ -166,7 +175,7 @@ public partial class SideBattle
             await Draw("10b-etat-unique");
             horizonDialog.Tabs["Essentiel"].EmitSignal(Button.SignalName.Pressed);
             if(horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Faiblesses")!=null||
-                horizonDialog.Body.GetNodeOrNull<HBoxContainer>("Champ-Ressources")!=null||
+                horizonDialog.Body.GetNodeOrNull<VBoxContainer>("JaugesRessources")!=null||
                 horizonDialog.Tabs.ContainsKey("Talents")||horizonDialog.Tabs.ContainsKey("Statistiques"))
                 throw new Exception("Les données d’une espèce inconnue restent protégées.");
             await Draw("10c-ennemi-inconnu");

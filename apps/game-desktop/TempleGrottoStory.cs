@@ -56,7 +56,7 @@ public partial class TempleGrotto
         runeBubble=ArtInteractionMarker.Create("thomas",()=>Approach("runes"));
         runeReadBubble=ObservationMarker.Create("Relire les runes",()=>Approach("runes"));
         plantBubble=NativeUi.ExplorationButton("E · Examiner la plante",new Rect2(Vector2.Zero,new(233,40)),()=>Approach("plant"),17);
-        returnBubble=NativeUi.ExplorationButton("E · Revenir à la Folie",new Rect2(Vector2.Zero,new(233,40)),()=>Go(scenery.Entrance),17);
+        returnBubble=NativeUi.ExplorationButton("Revenir à la Folie  ›",new Rect2(Vector2.Zero,new(233,40)),()=>Go(scenery.Entrance),17);
         foreach(var b in new[]{runeBubble,runeReadBubble,plantBubble,returnBubble}){hud.AddChild(b);b.Hide();}
         dialog=new NativeConversationOverlay(GetViewportRect().Size);hud.AddChild(dialog);dialog.Hide();
         dialog.GuiInput+=e=>{
@@ -109,7 +109,6 @@ public partial class TempleGrotto
         // ordinary interaction radius, makes the highlighted runes actionable.
         if(RuneInReach){Approach("runes");return true;}
         if(!inventory.Grotto.PlantTriggered&&InteractionApproach.Reaches(foot,PlantStand,scenery.Grid)){Approach("plant");return true;}
-        if(connected&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid)){Go(scenery.Entrance);return true;}
         return false;
     }
     Vector2 Stand(string target)=>target=="runes"?RuneStand:PlantStand;
@@ -370,7 +369,7 @@ public partial class TempleGrotto
         ObservationMarker.Place(runeReadBubble,world.Transform,new Vector2(510,232),viewport,
             CanExplore&&!arts.BlocksMovement&&inventory.Grotto.RunesAnalyzed,true,near:RuneInReach);
         Bubble(plantBubble,PlantStand,CanExplore&&!arts.BlocksMovement&&!inventory.Grotto.PlantTriggered&&InteractionApproach.Reaches(foot,PlantStand,scenery.Grid));
-        Bubble(returnBubble,scenery.Entrance,connected&&CanExplore&&!arts.BlocksMovement&&InteractionApproach.Reaches(foot,scenery.Entrance,scenery.Grid));
+        returnBubble.Hide();
         if(AftermathStage)LayoutAftermathActors();
         else if(PlantStage)
         {

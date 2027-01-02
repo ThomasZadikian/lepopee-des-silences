@@ -71,7 +71,8 @@ public sealed class CampaignEnemyCatalogTests
         Assert.True(poison.MagnitudeIsPercentOfMax);
         Assert.Equal(-30,slow.Magnitude);
         Assert.True(slow.MagnitudeIsPercentOfBaseStat);
-        Assert.Equal(3,curse.Magnitude);
+        Assert.Equal(7,curse.Magnitude);
+        Assert.True(curse.MagnitudeIsPercentOfMax);
         Assert.Equal(10,CampaignStatusCatalog.CurseSpeedPenalty);
         foreach(var spec in new[]{poison,slow,curse})
         {

@@ -76,7 +76,7 @@ public sealed class PeriodicStackingRulesTests
         target.ApplyStatusEffect(CampaignStatusCatalog.Create(CampaignStatusCatalog.Curse, Turn));
         target.StatusEffects.Single().Stacks.Should().Be(2);
         target.EffectiveSpeed.Should().Be(90);
-        target.TickStatusEffects(2 * Turn).Single().Amount.Should().Be(6);
+        target.TickStatusEffects(2 * Turn).Single().Amount.Should().Be(14);
     }
 
     [Fact]

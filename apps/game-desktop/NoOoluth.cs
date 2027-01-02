@@ -269,9 +269,7 @@ public partial class NoOoluth : Node2D
             if(routeNotice>0&&!arts.IsOpen&&pendingClimate==null)
                 NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-432)/2,hud.Size.Y-148),432,"Chemin impraticable depuis cette position.");
             var urban=NearestUrbanContact();
-            if(!arts.IsOpen&&urban==UrbanContact.Lab)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-420)/2,hud.Size.Y-82),420,"E · Entrer au laboratoire");
-            else if(!arts.IsOpen&&urban==UrbanContact.Hotel)NativeUi.DrawBubble(hud,new Vector2((hud.Size.X-350)/2,hud.Size.Y-82),350,"E · Entrer dans l’hôtel");
-            else if(!arts.IsOpen&&urban==UrbanContact.Citizen&&TownNear() is {} resident)
+            if(!arts.IsOpen&&urban==UrbanContact.Citizen&&TownNear() is {} resident)
             {
                 var top=world.GetGlobalTransformWithCanvas()*(resident.Pose.Foot-new Vector2(0,98));
                 Vector2[] diamond=[top+new Vector2(0,-8),top+new Vector2(6,0),top+new Vector2(0,8),top+new Vector2(-6,0)];
@@ -360,7 +358,7 @@ public partial class NoOoluth : Node2D
         cinematicUi.AddChild(panorama);
     }
     void OpenQuestMap(){RefreshQuestMarkers();StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();}
-    void StopMovement(){lab?.StopPath();labApproach=false;townPending=null;hotelApproach=false;sleeperApproachPending=false;pendingShelter=null;CancelBasinClick();path.Clear();routeDestination=null;reroutes=0;}
+    void StopMovement(){lab?.StopPath();townPending=null;sleeperApproachPending=false;pendingShelter=null;CancelBasinClick();path.Clear();routeDestination=null;reroutes=0;}
     void ApplyPreferences(PlayerPreferences old,PlayerPreferences next)
     {
         notebookButton.Text="Carnet · "+GameControls.Label(GameControls.Book);
@@ -563,8 +561,15 @@ public partial class NoOoluth : Node2D
         CheckSleepingApproach();CheckShelterApproach();AdvanceBasin(dt);
         TickTown(direction);
         TickTownLife(dt);
-        if(labApproach&&Foot.DistanceTo(NoOoluthLabLocation.DoorFoot)<35){EnterLab(0,NoOoluthLabLayout.Entry);return;}
-        if(hotelApproach&&Foot.DistanceTo(NoOoluthHotelLayout.CityDoor)<35){EnterHotel(0,NoOoluthHotelLayout.Entry);return;}
+        if(CanExplore&&moved>.01f&&Height==NoOoluthTerrain.Ground)
+        {
+            // A real floor crossing, independent of whether the movement is
+            // from keyboard or a pointer route. The spawn just outside each
+            // door is farther than this touch radius, avoiding re-entry loops.
+            bool ReachedDoor(Vector2 at)=>Foot.DistanceSquaredTo(at)<last.Foot.DistanceSquaredTo(at)-.001f&&Foot.DistanceTo(at)<28;
+            if(LabDoorNear&&ReachedDoor(NoOoluthLabLocation.DoorFoot)){EnterLab(0,NoOoluthLabLayout.Entry);return;}
+            if(HotelDoorNear&&ReachedDoor(NoOoluthHotelLayout.CityDoor)){EnterHotel(0,NoOoluthHotelLayout.Entry);return;}
+        }
         if(layout)Layout(moved,dt);
     }
     public override void _Process(double delta)

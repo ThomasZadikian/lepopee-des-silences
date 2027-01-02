@@ -729,7 +729,7 @@ public partial class Camp : Node2D
             if(k.IsActionPressed(GameControls.Save)){OpenManualSave();return;}
             if(k.Keycode==Key.F9){Say("Choisissez la sauvegarde à charger depuis l’écran titre.",immediate:true);return;}
             if(k.Keycode==Key.Enter&&notebook.QuestHudFocused())return;
-            if(k.Keycode is Key.E or Key.Enter){var n=Nearby();if(n!=null)Interact(n);return;}
+            if(k.Keycode is Key.E or Key.Enter){var n=Nearby(interactionsOnly:true);if(n!=null)Interact(n);return;}
         }
         if(e is not InputEventMouseButton {ButtonIndex:MouseButton.Left,Pressed:true})return;
         if(dialog=="pause")return; // the native menu owns the click
@@ -792,14 +792,15 @@ public partial class Camp : Node2D
             .OrderBy(s=>s.At.DistanceTo(p)).FirstOrDefault();
     }
     bool Available(Site s)=>pickups.ContainsKey(s.Id)?PickupAvailable(s.Id): !(s.Id=="hizumi"&&phase>=2||s.Id=="siblings"&&phase>=3);
-    Site? Nearby()
+    bool AutoPassage(Site site)=>site.Id=="ruin"&&phase==4||site.Id=="clearing-return"&&arrivalStage==ArrivalCompleted;
+    Site? Nearby(bool interactionsOnly=false)
     {
         // Reopening a conversation at the same place should address the same
         // resident even if another NPC's circle also overlaps. Any movement
         // releases this preference; the nearest clear contact then wins again.
         if(preferredContact is {} selected&&CanInteract(selected))return selected;
         preferredContact=null;
-        return sites.Values.Where(CanInteract).OrderBy(s=>InteractionDistance(s,pos)).FirstOrDefault();
+        return sites.Values.Where(s=>CanInteract(s)&&(!interactionsOnly||!AutoPassage(s))).OrderBy(s=>InteractionDistance(s,pos)).FirstOrDefault();
     }
     void Approach(Site site)
     {
@@ -1013,15 +1014,14 @@ public partial class Camp : Node2D
             NativeUi.DrawExplorationTitle(this,"Camp des fouilles");
             NativeUi.DrawVeilTimer(this,c.veil);
             if(c.dialog==""){
-                var nearby=c.Nearby();
+                var nearby=c.Nearby(interactionsOnly:true);
                 var n=nearby??c.InteractiveAt(c.world.GetLocalMousePosition());
-                if(n!=null){
+                if(n!=null&&!c.AutoPassage(n)){
                     var actor=c.actors.FirstOrDefault(a=>a.Site==n.Id&&a.Art.Sprite.Visible);
                     var anchor=c.pickups.TryGetValue(n.Id,out var pickup)?pickup.Sprite.Position+new Vector2(pickup.Sprite.Texture.GetWidth()*pickup.Sprite.Scale.X/2,0):
                         actor!=null?actor.Art.Sprite.Position+new Vector2(actor.Art.Sprite.Texture.GetWidth()*actor.Art.Sprite.Scale.X*.5f,-7):n.At-new Vector2(0,77);
                     var p=c.world.Transform*anchor;
-                    bool passage=n.Id=="ruin"&&c.phase==4||n.Id=="clearing-return"&&c.arrivalStage==ArrivalCompleted;
-                    var text=(n==nearby?GameControls.Label(GameControls.Use)+"  ·  ":"")+n.Name+(passage?"  ›":"");
+                    var text=(n==nearby?GameControls.Label(GameControls.Use)+"  ·  ":"")+n.Name;
                     float width=Mathf.Max(160,c.font.GetStringSize(text,HorizontalAlignment.Left,-1,17).X+22);
                     float x=Mathf.Clamp(p.X-width/2,24,1648-width),y=Mathf.Clamp(p.Y-44,112,795);
                     if(n==nearby)NativeUi.DrawBubble(this,new Vector2((1672-width)/2,862),width,text);

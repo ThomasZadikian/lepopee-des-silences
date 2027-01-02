@@ -163,7 +163,7 @@ public partial class SideBattle
         var poison=new CombatantStatusEffectDto(CampaignStatusCatalog.PoisonKey,"Poison","DamageOverTime","None",
             7,3,false,21,3*CombatTime.TicksPerTurn,false,SignedPerTickAmount:-21,TickIntervalTurns:1,NextTickInTurns:1);
         var poisonText=string.Join(" ",StatusDescription(poison));
-        if(!poisonText.Contains("-21 PV")||!poisonText.Contains("7 %")||!poisonText.Contains("sans remettre")||
+        if(!poisonText.Contains("-21 PV")||!poisonText.Contains("7 %")||poisonText.Contains("sans remettre")||poisonText.Contains("avant garde")||
             StatusDuration(poison)!="3 tours restants")
             throw new Exception("Le descriptif doit refléter l’intensité cumulée et l’échéance réelle du poison.");
         GD.Print("BATTLE_STATUS_DETAIL_OK : clic réel, état individuel, durée/cumul, fermeture sans commande.");
@@ -305,32 +305,22 @@ public partial class SideBattle
         CommandKey(Key.Enter);if(panel=="target")CommandKey(Key.Enter);
         for(int j=0;j<100&&duration>0&&!(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind);j++)Next();
         int resolvedStrikes=0;
-        var whirlwindCues=new List<TacticalCombatEventDto>();
+
         while(phase=="action"&&cue?.SkillKey==MinaWindTalents.Whirlwind)
         {
             if(cue.StrikeNumber!=++resolvedStrikes||cue.StrikeTotal is <2 or >4||cue.ThreatenedTargetIds?.Count!=3)
                 throw new Exception("Prison de vent : impacts et cibles autoritaires attendus.");
-            whirlwindCues.Add(cue);
+
             bool more=cue.StrikeNumber<cue.StrikeTotal;
             AdvanceReplayTime(contactAt*.65f);await DrawPage("");
             AdvanceReplayTime(contactAt-elapsed+.12f);await DrawPage("");
-            if(more)
-            {
-                if(!feedbackComboContinues||impactHold!=0||readouts.Count!=0||buttons.Count!=0)
-                    throw new Exception("Tourbillon : aucune lecture ne doit interrompre une frappe intermédiaire.");
-            }
-            else
-            {
-                var want=FloatingFeedbackTargets(whirlwindCues);
-                if(feedbackComboContinues||want.Length!=readouts.Count||want.Any(g=>
-                    !readouts.Single(r=>r.Target==g.Id).Lines.SequenceEqual(g.Lines))||
-                    PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0)
-                    throw new Exception("Tourbillon : la dernière frappe doit rassembler tous les vrais dégâts, sans les afficher avant la fin du geste.");
-                AdvanceReplayTime(FeedbackStart-elapsed+.35f);
-                if(PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length==0||buttons.Count!=0)
-                    throw new Exception("Tourbillon : lecture attendue après la dernière animation.");
-                await DrawPage("");
-            }
+            var want=FloatingFeedbackTargets(cue);
+            if(feedbackComboContinues!=more||want.Length!=readouts.Count||want.Any(g=>
+                !readouts.Single(r=>r.Target==g.Id).Lines.SequenceEqual(g.Lines))||buttons.Count!=0)
+                throw new Exception("Tourbillon : chaque impact doit garder ses propres résultats à son propre contact.");
+            if(want.Any(g=>g.Lines.Any(l=>l.ImpactDamage))&&
+               !PositionImpactReadouts(FeedbackAge,impactHold,reduced).Any(r=>r.Line.ImpactDamage&&r.Alpha>.98f))
+                throw new Exception("Tourbillon : le chiffre réel doit apparaître dès le contact de chaque frappe.");
             Next();
         }
         if(resolvedStrikes is <2 or >4)throw new Exception("Prison de vent : deux à quatre vraies frappes attendues.");
@@ -572,7 +562,7 @@ public partial class SideBattle
             throw new Exception("Les impacts résolus doivent afficher leurs dégâts, soins et garde près de la cible, sans inventer de dégâts.");
         var tick=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[periodic with{PeriodicEffect=new("Poison",[enemy.Id])}]);
         var snapshot=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[capacity]);
-        if(ActionName(tick)!="Poison"||Readout(capacity)!=""||BattleMotionTiming.ReadoutRows(capacity)!=0||
+        if(!HasAudibleImpact(tick)||HasAudibleImpact(tick with{Impacts=[missed,dodged,immune,capacity,heal]})||ActionName(tick)!="Poison"||Readout(capacity)!=""||BattleMotionTiming.ReadoutRows(capacity)!=0||
            BattleMotionTiming.ReadoutRows(landed with{Effectiveness="Weak"})!=2||
            BattleMotionTiming.Present(snapshot,0,false).Total!=0)
             throw new Exception("Retour de combat : un tick purement technique doit être silencieux, un vrai tick nommé et la cadence identique aux lignes visibles.");
@@ -594,23 +584,23 @@ public partial class SideBattle
         var savedCamera=cameraPose;
         try
         {
-            // Every target begins together after the motion. Faster stagger
+            // Every target begins together at contact. Faster stagger
             // overlaps two adjacent elements but does not reduce their lifetime.
             LayoutImpactReadouts(mixed);
             float hold=BattleMotionTiming.Present(mixed,0,false).ImpactHold;
-            var schedule=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>g.Lines.Length));
+            var schedule=BattleMotionTiming.ReadoutClock(hold,readouts.Max(g=>ReadoutSlotCount(g.Lines)));
             var expected=FloatingFeedbackTargets(mixed).Single(g=>g.Id==enemy.Id).Lines;
             for(int i=0;i<expected.Length;i++)
             {
-                var current=PositionImpactReadouts(i*schedule.Interval+.35f*schedule.Lifetime,hold,false);
+                var current=PositionImpactReadouts(ReadoutStartSlot(expected,i)*schedule.Interval+.35f*schedule.Lifetime,hold,false);
                 var actual=current.Single(r=>r.Target==enemy.Id&&r.Index==i);
                 int active=current.Count(r=>r.Target==enemy.Id);
                 if(actual.Line!=expected[i]||actual.Text!=expected[i].FloatingText||actual.Alpha<.98f||
-                    active!=(i==0?1:2)||i==0&&current.Length!=2||
+                    active<1||
                     current.SelectMany((g,j)=>current.Skip(j+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
                     throw new Exception("Le retour par cible doit garder l'ordre et la lecture entière avec des débuts rapprochés, en parallèle.");
             }
-            if(!expected.Take(3).Select(l=>l.FloatingText).SequenceEqual(["Faible","✦ Coup critique","21"])||
+            if(!expected.Take(3).Select(l=>l.FloatingText).SequenceEqual(["21","Faible","✦ Coup critique"])||
                 heal.VitalityDelta!=-21||ImpactLines(heal,false).Single().FloatingText!="+21"||
                 ImpactLines(guarded,false).Single().FloatingText!="21 absorbés"||
                 ImpactLines(knowledge.Impacts.Single(),false).Single(l=>l.Text.Contains("PM")).FloatingText!="+5 PM"||
@@ -624,8 +614,8 @@ public partial class SideBattle
                 ReadoutOffset(0,false,0,true)!=ReadoutOffset(0,false,1,true))
                 throw new Exception("Durée intacte, arc, alternance, fondu et mouvement réduit des impacts incorrects.");
             // The second label stays absolutely still after the first fades.
-            var stillDuring=PositionImpactReadouts(.75f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==1);
-            var stillAfter=PositionImpactReadouts(1.05f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==1);
+            var stillDuring=PositionImpactReadouts(.75f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==2);
+            var stillAfter=PositionImpactReadouts(1.05f*schedule.Lifetime,hold,true).Single(r=>r.Target==enemy.Id&&r.Index==2);
             if(stillDuring.Box!=stillAfter.Box)throw new Exception("Une ligne en mouvement réduit ne doit pas sauter après le fondu de la précédente.");
             // Even five concurrent targets (including absent recipients) remain
             // readable in screen coordinates at all supported camera zooms.
@@ -665,9 +655,9 @@ public partial class SideBattle
             var strike2=strike1 with{StrikeNumber=2,Impacts=[landed with{VitalityDelta=7,Defeated=true}]};
             var combo=FloatingFeedbackTargets([strike1,strike2]).Single().Lines;
             if(!ContinuesFeedbackCombo(strike1,strike2)||ContinuesFeedbackCombo(strike2,strike1)||
-                BattleMotionTiming.Present(strike1,0,false,true,[]).ImpactHold!=0||
-                !combo.Select(l=>l.FloatingText).SequenceEqual(["Faible","11","7"]))
-                throw new Exception("Les deux frappes d'un même geste doivent garder tous leurs dégâts réels, sans K.O. ni lecture intermédiaire.");
+                BattleMotionTiming.Present(strike1,0,false,true).ImpactHold<=0||
+                !combo.Select(l=>l.FloatingText).SequenceEqual(["11","Faible","7"]))
+                throw new Exception("Les deux frappes d'un même geste doivent garder tous leurs dégâts réels, sans K.O. et avec lecture à chaque contact.");
         }
         finally{cameraPose=savedCamera;readouts.Clear();}
         int journalBefore=journal.Count,queueBefore=queue.Count;
@@ -676,7 +666,7 @@ public partial class SideBattle
         ReplayQuietSnapshots();
         if(queue.Count!=0||journal.Count!=journalBefore||phase!=original)
             throw new Exception("Un snapshot d'état ne doit déclencher ni bandeau ni journal.");
-        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : texte après geste, ordonnancement réel, cadence rapprochée, mouvement réduit, fondu et K.O. uniquement au journal.");
+        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : texte au contact réel, ordonnancement réel, cadence rapprochée, mouvement réduit, fondu et K.O. uniquement au journal.");
         GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde ; chiffres d’impact rétablis, prévision flottante masquée.");
     }
 
@@ -1206,8 +1196,8 @@ public partial class SideBattle
         AdvanceReplayTime(.05f); // Cross contact on a late frame.
         if(!hit||replay.Units.Single(u=>u.Combatant.Id==wolfId).Combatant.Guard>=beforeGuard)
             throw new Exception("Le résultat réel doit être appliqué au contact.");
-        if(FeedbackAge>=0||PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0)
-            throw new Exception("Le contact a appliqué le résultat mais le texte ne doit pas précéder la fin du geste.");
+        if(FeedbackAge<0||!HasAudibleImpact(attackCue)||impactAudioAt!=FeedbackStart||!PositionImpactReadouts(FeedbackAge,impactHold,reduced).Any(r=>r.Line.ImpactDamage&&r.Alpha>.98f))
+            throw new Exception("Le contact doit appliquer le résultat, le son et le chiffre au même instant.");
         AdvanceReplayTime(FeedbackStart-elapsed+impactHold*.35f);
         if(PositionImpactReadouts(FeedbackAge,impactHold,reduced).Single().Alpha<.98f||
             ActionFeedbackAlpha<.99f||cue!=attackCue||buttons.Count!=0)
@@ -1382,17 +1372,17 @@ public partial class SideBattle
             throw new Exception("Le dernier Perce-nuit doit livrer l'impact létal faisant foi.");
         AdvanceReplayTime(contactAt-elapsed+.02f);
         if(life[wolfId]!=0||!hit||EnemyDeathDuringFeedback(wolfId)!=new EnemyDeathReadout(1,false)||
-            PositionImpactReadouts(FeedbackAge,impactHold,reduced).Length!=0||buttons.Count!=0)
-            throw new Exception("La mort moteur doit être effective au contact, mais la silhouette attendre sans texte prématuré.");
+            !PositionImpactReadouts(FeedbackAge,impactHold,reduced).Any(r=>r.Target==wolfId&&r.Line.ImpactDamage&&r.Alpha>.98f)||buttons.Count!=0)
+            throw new Exception("La mort moteur doit être effective au contact, mais la silhouette attendre la fin du chiffre.");
         float deathRelease=TargetDamageFinishedAt(wolfId);
         var lethalGroup=readouts.Single(g=>g.Target==wolfId);
         int finalNumber=Array.FindLastIndex(lethalGroup.Lines,l=>l.Repeatable);
-        var lethalSchedule=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(g=>g.Lines.Length));
-        if(finalNumber<0||Math.Abs(deathRelease-(FeedbackStart+finalNumber*lethalSchedule.Interval+lethalSchedule.Lifetime))>.001f)
+        var lethalSchedule=BattleMotionTiming.ReadoutClock(impactHold,readouts.Max(g=>ReadoutSlotCount(g.Lines)));
+        if(finalNumber<0||Math.Abs(deathRelease-(FeedbackStart+ReadoutStartSlot(lethalGroup.Lines,finalNumber)*lethalSchedule.Interval+lethalSchedule.Lifetime))>.001f)
             throw new Exception("Le dernier impact létal doit posséder son propre créneau de lecture avant la disparition.");
         // Faible et Critique may precede the real amount. Sample the number's
         // actual slot, not a fraction of the full multi-label sequence.
-        float numberAge=finalNumber*lethalSchedule.Interval+.35f*lethalSchedule.Lifetime;
+        float numberAge=ReadoutStartSlot(lethalGroup.Lines,finalNumber)*lethalSchedule.Interval+.35f*lethalSchedule.Lifetime;
         AdvanceReplayTime(FeedbackStart+numberAge-elapsed);
         var duringDeath=EnemyDeathDuringFeedback(wolfId);
         var damageReadouts=PositionImpactReadouts(FeedbackAge,impactHold,reduced);
@@ -1404,7 +1394,7 @@ public partial class SideBattle
         var released=EnemyDeathDuringFeedback(wolfId);
         if(!released.Releasing||released.Opacity<=0||released.Opacity>=1||buttons.Count!=0)
             throw new Exception("La disparition doit démarrer uniquement après le dernier chiffre de dégâts.");
-        GD.Print("BATTLE_FEEDBACK_DELAYED_DEATH_OK : mort réelle au contact, animation entière, dégâts, disparition.");
+        GD.Print("BATTLE_FEEDBACK_DELAYED_DEATH_OK : mort réelle et chiffre au contact, puis disparition après lecture.");
         Drain();
         if(!Ended||view.Status!="Completed"||life[wolfId]!=0||view.RoundNumber!=5)
             throw new Exception("Le dernier Perce-nuit doit gagner réellement le combat au cinquième tour.");

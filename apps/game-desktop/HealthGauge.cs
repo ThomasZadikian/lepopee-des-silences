@@ -5,7 +5,7 @@ using Godot;
 internal static class HealthGauge
 {
     internal static readonly Color Green=new("8edab5"), Yellow=new("ecc75f"),
-        Orange=new("ed9b58"), Red=new("ff785e");
+        Orange=new("ed9b58"), Red=new("ff785e"), GuardInk=new("ffd66b");
     internal static float Fraction(int value,int maximum)
         =>maximum<=0?0:Math.Clamp(value/(float)maximum,0,1);
     internal static Color Ink(int value,int maximum)
@@ -23,7 +23,10 @@ internal static class HealthGauge
         if(border is {} color){style.BorderColor=color;style.SetBorderWidthAll(1);}
         return style;
     }
-    static StyleBoxFlat? track,empty;
+    static StyleBoxFlat? track,empty,guardLayer;
+    internal static Color GuardFill=>new(GuardInk,.34f);
+    static StyleBoxFlat GuardStyle()=>guardLayer??=Surface(GuardFill,GuardInk);
+    internal static float GuardFraction(int guard,int maximum)=>Fraction(guard,maximum);
     static readonly Dictionary<Color,StyleBoxFlat> fills=[];
     static StyleBoxFlat Track(int value,int maximum)=>value<=0||maximum<=0
         ?(empty??=Surface(new Color("3b2937"),new Color(Red,.65f)))
@@ -40,13 +43,21 @@ internal static class HealthGauge
         return new Rect2(rect.Position+Vector2.One*inset,
             new Vector2(Math.Max(0,rect.Size.X-inset*2)*Fraction(value,maximum),Math.Max(0,rect.Size.Y-inset*2)));
     }
-    internal static void Paint(CanvasItem canvas,Rect2 rect,int value,int maximum)
+    // Guard is a separate absorbable reserve, not additional current or max
+    // life. It covers its equivalent share of the same track from the left,
+    // saturates at the track width and preserves life color underneath.
+    internal static Rect2 GuardRect(Rect2 rect,int guard,int maximum)
+        =>new(rect.Position,new Vector2(rect.Size.X*GuardFraction(guard,maximum),rect.Size.Y));
+
+    internal static void Paint(CanvasItem canvas,Rect2 rect,int value,int maximum,int guard=0)
     {
         canvas.DrawStyleBox(Track(value,maximum),rect);
         var fill=FillRect(rect,value,maximum);
         if(fill.Size.X>0)canvas.DrawStyleBox(Fill(value,maximum),fill);
+        var shield=GuardRect(rect,guard,maximum);
+        if(shield.Size.X>0)canvas.DrawStyleBox(GuardStyle(),shield);
     }
-    internal static void Attach(Control parent,Rect2 rect,int value,int maximum)
+    internal static void Attach(Control parent,Rect2 rect,int value,int maximum,int guard=0)
     {
         void PanelAt(Rect2 area,StyleBoxFlat style)
         {
@@ -56,6 +67,8 @@ internal static class HealthGauge
         PanelAt(rect,Track(value,maximum));
         var fill=FillRect(rect,value,maximum);
         if(fill.Size.X>0)PanelAt(fill,Fill(value,maximum));
+        var shield=GuardRect(rect,guard,maximum);
+        if(shield.Size.X>0)PanelAt(shield,GuardStyle());
     }
 
     internal static void Verify()
@@ -69,6 +82,13 @@ internal static class HealthGauge
         if(FillRect(new Rect2(0,0,100,6),0,100).Size.X!=0||
            FillRect(new Rect2(0,0,100,6),100,100).Size.X<=98)
             throw new InvalidOperationException("Remplissage des PV vide ou plein incorrect.");
+        var rect=new Rect2(12,10,200,6);
+        if(GuardRect(rect,0,100).Size.X!=0||GuardRect(rect,10,100).Size.X!=20||
+            GuardRect(rect,25,100).Size.X!=50||GuardRect(rect,100,100)!=rect||
+            GuardRect(rect,150,100)!=rect||GuardRect(rect,30,0).Size.X!=0||
+            GuardRect(rect,-10,100).Size.X!=0||GuardRect(rect,10,100).Position!=rect.Position)
+            throw new InvalidOperationException("La garde ne couvre pas proportionnellement la jauge de vie.");
         GD.Print("HEALTH_GAUGE_PALETTE_OK : seuils 75/50/25 %, PV nuls, maximum et fractions bornées.");
+        GD.Print("HEALTH_GUARD_OVERLAY_OK : garde superposée, proportion des PV max, réserve nulle et excédentaire.");
     }
 }

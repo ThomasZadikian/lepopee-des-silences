@@ -73,14 +73,12 @@ public partial class NoOoluth
         if(hotelCurrencyLine){NativeProfile.NoOoluth.RememberHotelCurrencyLesson();hotel!.ReturnCurrencyResident();}else {NativeProfile.NoOoluth.RememberHotelDialogue(hotelResident);if(hotelResident==7&&NativeProfile.NoOoluth.CityArrivalStep==1)NativeProfile.NoOoluth.RememberCityArrival(2);if(hotelResident==0&&(!NativeProfile.NoOoluth.HotelNightAccepted||NativeProfile.NoOoluth.MinaDreamWakeFinished)){OfferHotelSleep();return;}}CloseHotelSpeech();Checkpoint();
     }
     void CloseHotelSpeech(){hotelSleepChoice=false;hotelDialog?.Hide();hotel?.EndConversation();hotelResident=-1;hotelCurrencyLine=false;hotelSpeech.Clear();}
-    bool hotelApproach;
     bool HotelActive=>hotel!=null;
     bool HotelDoorNear=>!HotelActive&&regionId=="city"&&ForestContact(NoOoluthHotelLayout.CityDoor);
     bool HotelDoorClick(Vector2 at)
     {
         if(HotelActive||regionId!="city"||at.DistanceTo(NoOoluthHotelLayout.CityDoor+new Vector2(0,-95))>140)return false;
-        if(HotelDoorNear){EnterHotel(0,NoOoluthHotelLayout.Entry);return true;}
-        if(Go(NoOoluthHotelLayout.CityDoor))hotelApproach=true;
+        Go(NoOoluthHotelLayout.CityDoor);
         return true;
     }
     void EnterHotel(int floor,Vector2 interior)
@@ -135,9 +133,13 @@ public partial class NoOoluth
         try
         {
             NoOoluthHotelLayout.Verify();NoOoluthHotelConversations.Verify();NoOoluthHotelLootProof.VerifyApple();
-            pose=new(NoOoluthHotelLayout.CityDoor,NoOoluthTerrain.Ground);focus=Foot;UpdateProgress(false);
+            pose=GroundAt(NoOoluthHotelLayout.CityDoor+Vector2.Down*55);focus=Foot;UpdateProgress(false);
             string? output=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith("--noooluth-hotel-capture="))?.Split('=',2)[1];
-            EnterHotel(0,NoOoluthHotelLayout.Entry);
+            _UnhandledInput(new InputEventKey{Pressed=true,Keycode=Key.E});
+            if(HotelActive)throw new Exception("E ne doit pas entrer dans l’hôtel.");
+            if(!Go(NoOoluthHotelLayout.CityDoor))throw new Exception("Seuil hôtel inaccessible.");
+            for(int i=0;i<200&&!HotelActive;i++)Tick(.05f,false);
+            if(!HotelActive)throw new Exception("L’hôtel doit s’ouvrir par marche sur la flèche.");
             QueueRegionalClimate(NoOoluthWeather.Climate.Storm);
             for(int i=0;i<1200&&currentClimate!=NoOoluthWeather.Climate.Storm;i++)await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
             if(currentClimate!=NoOoluthWeather.Climate.Storm||!HotelActive)throw new Exception("Le climat ne change pas réellement depuis l'hôtel.");

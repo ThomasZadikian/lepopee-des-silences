@@ -88,8 +88,9 @@ internal sealed class SideBattleSession : IBattleSession, IClock, IRunRepository
             run.Seed==ClearingEncounter.Key?ClearingEncounter.ScriptedEnemyMove:null);
         Experience=new(TacticalCombatRuntimeDto.FromDomain(fight, CombatItemHelper.GetUsableBattleItems(run, fight), run));
         var opening = DeveloperCombatTraining.Opening(fight);
+        var openingTicks=TacticalImpactRecorder.BuildTickEvents(fight);
         var first = enemies.PlayWhileEnemyHasInitiative(fight);
-        Opening = opening == null ? first.Events : [opening, .. first.Events];
+        Opening = opening == null ? [..openingTicks,..first.Events] : [opening,..openingTicks,..first.Events];
         CombatDamageRecorder.Record(fight, Opening);
         if (fight.Status != CombatStatus.Active) outcome.ApplyOutcomeAsync(run, fight, UtcNow).GetAwaiter().GetResult();
         View = TacticalCombatRuntimeDto.FromDomain(fight, CombatItemHelper.GetUsableBattleItems(run, fight), run);
