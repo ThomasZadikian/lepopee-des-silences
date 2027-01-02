@@ -99,7 +99,7 @@ jobs:
             'grotte-smoke' = @('GROTTO_SCENERY_OK','GROTTO_PREVIEW_OK','GROTTO_ANOMALY_VISUAL_OK')
             'grotte-story-smoke' = @('GROTTO_STORY_OK','GROTTO_RUNES_DIALOGUE_PAGES_OK')
             'grotte-aftermath-smoke' = @('GROTTO_AFTERMATH_OK','GROTTO_AFTERMATH_DIALOGUE_PAGES_OK')
-            'grotte-flow-smoke' = @('JOURNEY_WIN grotto.salamander','GROTTO_FOLIE_EXIT_OK','GROTTO_PLANT_FIRST_OK','GROTTO_ARRIVAL_DIALOGUE_OK','TEMPLE_EXPEDITION_MAIN_NATIVE_OK','BATTLE_DEPTH_STAGE_OK : Grotte C','GROTTO_BATTLE_FLOW_VICTORY_OK','VICTORY_THREAD_OK','GROTTO_AFTERMATH_OK','GROTTO_RUNES_AFTER_BATTLE_OK','GROTTO_AFTERMATH_REENTRY_OK','GROTTO_FLOW_OK','GROTTO_RUNES_DIALOGUE_PAGES_OK','GROTTO_AFTERMATH_DIALOGUE_PAGES_OK','FOLIE_THRESHOLD_PRIORITY_OK')
+            'grotte-flow-smoke' = @('SALAMANDER_STARTER_KIT_OK','JOURNEY_WIN grotto.salamander','GROTTO_FOLIE_EXIT_OK','GROTTO_PLANT_FIRST_OK','GROTTO_ARRIVAL_DIALOGUE_OK','TEMPLE_EXPEDITION_MAIN_NATIVE_OK','BATTLE_DEPTH_STAGE_OK : Grotte C','GROTTO_BATTLE_FLOW_VICTORY_OK','VICTORY_THREAD_OK','GROTTO_AFTERMATH_OK','GROTTO_RUNES_AFTER_BATTLE_OK','GROTTO_AFTERMATH_REENTRY_OK','GROTTO_FLOW_OK','GROTTO_RUNES_DIALOGUE_PAGES_OK','GROTTO_AFTERMATH_DIALOGUE_PAGES_OK','FOLIE_THRESHOLD_PRIORITY_OK')
             'faille-smoke' = @('FERN_WALK_OK')
             'faille-story-smoke' = @('FERN_STORY_OK','FERN_STORY_DIALOGUE_PAGES_OK')
             'faille-flow-smoke' = @('FERN_STORY_OK','FERN_STORY_DIALOGUE_PAGES_OK','FERN_OBSERVATIONS_OK','FERN_LOOT_OK','FERN_WALK_OK','CORRIDOR_WALK_OK','CORRIDOR_FLOW_OK','FERN_FLOW_OK','PROLOGUE_END_LIVE_OK','PROLOGUE_END_CONTINUATION_OK','NOOOLUTH_CANONICAL_CAMPAIGN_OK','NOOOLUTH_HORIZON_OK','NOOOLUTH_OPENING_OK','TEMPLE_DEPTHS_MAIN_NATIVE_OK','NOOOLUTH_OPENING_RELOAD_OK','NOOOLUTH_LEGACY_DEEP_RESUME_OK')
@@ -117,7 +117,9 @@ jobs:
           }
           foreach ($mode in $checks.Keys) {
             $log = Join-Path $env:RUNNER_TEMP "infinite-way-$mode.log"
-            $gameArgs = if ($mode -eq 'clearing-intro-smoke-developer') { @('--clearing-intro-smoke', '--developer') } else { @("--$mode") }
+            # Keep the exported-binary fixture aligned with verify-native.ps1:
+            # the real prologue party has its starter kit before the Salamander.
+            $gameArgs = if ($mode -eq 'clearing-intro-smoke-developer') { @('--clearing-intro-smoke', '--developer') } elseif ($mode -eq 'grotte-flow-smoke') { @('--grotte-flow-smoke', '--gear-balance') } else { @("--$mode") }
             $arguments = @('--headless', '--quit-after', '600', '--log-file', ('"{0}"' -f $log), '--') + $gameArgs
             $process = Start-Process -FilePath $exe -WorkingDirectory $build.FullName -ArgumentList $arguments -NoNewWindow -PassThru -Wait
             if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log }
