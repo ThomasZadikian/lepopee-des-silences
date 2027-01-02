@@ -2,7 +2,7 @@ using Godot;
 
 // Approved, single native combat screen. Stage is only the presentation context;
 // all encounters, including training and scripted bosses, use TacticalCombat.
-internal enum BattleStage { Training, Clearing, Hall, Palier, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview, Marsh, MinaDream, AnnexEncounter }
+internal enum BattleStage { Training, Clearing, ProloguePreview, PrologueEncounter, GrottoEncounter, GrottoPreview, Marsh, MinaDream, AnnexEncounter }
 
 internal static class BattleScreen
 {
@@ -128,7 +128,7 @@ internal static class BattleScreen
         {
             if(training.SceneFilePath!=ScenePath||clearing.SceneFilePath!=ScenePath||training.IsClearing||!clearing.IsClearing)
                 throw new Exception("Le duel et l'atelier doivent instancier la même scène de combat.");
-            try{CreatePreview(BattleStage.Hall);throw new Exception("Une salle de campagne ne peut pas ouvrir un atelier de secours.");}
+            try{CreatePreview(BattleStage.PrologueEncounter);throw new Exception("Une salle de campagne ne peut pas ouvrir un atelier de secours.");}
             catch(ArgumentException){}
         }
         finally{training.Free();clearing.Free();}

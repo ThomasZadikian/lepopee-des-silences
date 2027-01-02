@@ -38,8 +38,6 @@ public partial class SideBattle : Control
         {
             BattleStage.Marsh=>"noooluth-regional/marsh-2-calm.webp",
             BattleStage.MinaDream=>"mina-dream/arena.png",
-            BattleStage.Hall=>"battle-stage/hall-vitraux.webp",
-            BattleStage.Palier=>"battle-stage/palier-archives.webp",
             BattleStage.ProloguePreview or BattleStage.PrologueEncounter=>"battle-stage/prologue-souterrain.webp",
             BattleStage.GrottoEncounter or BattleStage.GrottoPreview=>"battle-stage/prologue-grotte-rouge.webp",
             BattleStage.AnnexEncounter when title==TempleAnnexLinks.Find("annexe-faille-nord")?.Title=>"temple/annexes/faille-nord/architecture.webp",
@@ -94,7 +92,6 @@ public partial class SideBattle : Control
     {
         "wolf" => "clairiere/loup-figure.webp",
         "dream-eye" => "mina-dream/eye.png",
-        "tome-ouvert" => "palier/tome/face.png",
         _ when ResourceLoader.Exists("res://assets/training/" + figure + ".webp") => "training/" + figure + ".webp",
         _ => "combat-illustre/art/" + figure + ".webp"
     };
@@ -201,7 +198,7 @@ public partial class SideBattle : Control
         // without changing the engine or replaying an action in the session.
         replay=BattleReplay.Open(view,session.Opening);RebuildPresentation();
         Enqueue(session.Opening);
-        var extra = seats.Any(s => s.Figure == "tome-ouvert") ? 1.2f : seats.Any(s => s.Boss) ? 2.7f :
+        var extra = seats.Any(s => s.Boss) ? 2.7f :
             view.Enemies.Max(e => e.Combatant.Rarity?.ToLowerInvariant() switch
             { "chromatic" => 1.9f, "legendary" => 1.7f, "epic" => 1f, "rare" => .4f, "uncommon" => .16f, _ => 0 });
         if(stage==BattleStage.MinaDream){dreamBeat=0;dreamGaze=false;DreamNext();}

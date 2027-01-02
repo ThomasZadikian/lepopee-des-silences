@@ -57,16 +57,7 @@ public partial class SideBattle
         if(seat.Figure=="wolf")return full?Art("wolf"):"clairiere/loup-portrait.webp";
         string suffix=full?"-figure.webp":"-face.webp";
         string fig=seat.Figure switch {"mane-canon"=>"mane","elise-canon"=>"elise",_=>seat.Figure};
-        string path=seat.Ally?"hero-portraits/"+fig+suffix:fig switch
-        {
-            "sentinelle-seuil"=>"enemy-portraits/sentinelle"+suffix,
-            "veilleur-tapis"=>"enemy-portraits/veilleur"+suffix,
-            "copiste-aveugle"=>"palier/portraits/copiste"+suffix,
-            "page-inachevee"=>"palier/portraits/page"+suffix,
-            "echo-politesse"=>"palier/portraits/echo"+suffix,
-            "tome-ouvert"=>"palier/portraits/tome"+suffix,
-            _=>"enemy-portraits/"+fig+suffix
-        };
+        string path=seat.Ally?"hero-portraits/"+fig+suffix:"enemy-portraits/"+fig+suffix;
         return ResourceLoader.Exists("res://assets/"+path)?path:Art(seat.Figure);
     }
     private void Portrait(Guid id, Rect2 r, bool active=false, bool full=false)
@@ -296,17 +287,6 @@ public partial class SideBattle
             }
             return(PixelSheet(seat.Figure),BattleCharsets.Destination(seat.Figure,foot,bounds.Size.Y),BattleCharsets.Cell(Paralyzed(seat.Id)?0:frame));
         }
-        if(seat.Figure=="tome-ouvert")
-        {
-            string pose=action&&!reduced?(elapsed<contactAt?"feuillet":"tourne"):"face";
-            var art=TomeSprite(pose);
-            // The painted lectern remains the grounded prop; the loose page or
-            // open volume sits above it at its native aspect ratio.
-            float width=bounds.Size.X*(pose=="feuillet"?.46f:.95f);
-            var size=art.GetSize()*(width/art.GetWidth());
-            var anchor=new Vector2(bounds.GetCenter().X,bounds.Position.Y+bounds.Size.Y*.36f);
-            return(art,new Rect2(anchor-new Vector2(size.X/2,size.Y),size),null);
-        }
         throw new InvalidOperationException("Figurine de combat normalisée manquante : "+seat.Figure);
     }
     private readonly BattleTargetHalo targetHalo=new();
@@ -349,12 +329,6 @@ public partial class SideBattle
         var radius=new Vector2(width*.44f,width*.11f);
         DrawTextureRect(contactShadow,new Rect2(foot-radius+new Vector2(0,3),radius*2),false,new Color(.045f,.032f,.072f,.56f-.34f*Mathf.Clamp(lift/32,0,1)));
     }
-    private Texture2D TomeSprite(string pose)
-    {
-        var key="combat-tome-"+pose;
-        if(!pixelArt.TryGetValue(key,out var tex))pixelArt[key]=tex=new CanvasTexture{DiffuseTexture=Tex("combat-tome/"+pose+".webp"),TextureFilter=TextureFilterEnum.Nearest};
-        return tex;
-    }
     private PicturalCharacterLight? figureLight;
     private string? lightSource;
     private Color SceneTint(Vector2 foot)
@@ -362,14 +336,6 @@ public partial class SideBattle
         string name=IsClearing?"clairiere/sous-bois.webp":battleDepth?.BaseAsset??backdrop;
         if(figureLight==null||name!=lightSource){figureLight=new(Tex(name));lightSource=name;}
         var uv=foot/Canvas;
-        if(name=="battle-stage/hall-vitraux.webp")
-        {
-            var t=Tex(name);var s=t.GetSize()*(Canvas.Y*1.14f/t.GetHeight());uv=(foot-new Vector2((Canvas.X-s.X)/2,Canvas.Y-s.Y))/s;
-        }
-        else if(name=="battle-stage/palier-archives.webp")
-        {
-            var t=Tex(name);var s=t.GetSize()*Math.Min(Canvas.X/t.GetWidth(),Canvas.Y/t.GetHeight());uv=(foot-(Canvas-s)/2)/s;
-        }
         var c=figureLight.Tint(uv);
         if(replay.Sconces)c*=new Color(.72f,.72f,.72f,1);
         if(stage is BattleStage.ProloguePreview or BattleStage.PrologueEncounter or BattleStage.GrottoEncounter or BattleStage.GrottoPreview)
@@ -427,10 +393,6 @@ public partial class SideBattle
                 var r=destination;r.Position+=shift;
                 if(source is Rect2 cell)DrawTextureRectRegion(art,r,cell,tint);
                 else DrawTextureRect(art,r,false,tint);
-            }
-            if (s.Figure == "tome-ouvert")
-            {
-                DrawTextureRect(Tex("palier/tome/pupitre.png"), rect, false);
             }
             // The annex uses the same in-floor shadow pass as the lower
             // temple, not the atmosphere child drawn above the action atlas.
@@ -873,38 +835,10 @@ public partial class SideBattle
                 new Color(1,1,1,reduced?.85f:.85f+.12f*Mathf.Sin(visualClock*2.2f)));
         }
     }
-    private Texture2D? stageShade;
     private void DrawBattleBackdrop()
     {
         var texture=Tex(backdrop);
-        if(backdrop=="battle-stage/hall-vitraux.webp")
-        {
-            // Historical HallCombatBackdrop: 114% height, anchored to the floor, no distortion.
-            var size=texture.GetSize()*(Canvas.Y*1.14f/texture.GetHeight());
-            DrawTextureRect(texture,new Rect2((Canvas.X-size.X)/2,Canvas.Y-size.Y,size.X,size.Y),false,
-                replay.Sconces?new Color(.72f,.72f,.72f):Colors.White);
-            if(stageShade==null)
-            {
-                var shade=Image.CreateEmpty(64,64,false,Image.Format.Rgba8);
-                for(int y=0;y<64;y++)for(int x=0;x<64;x++)
-                {
-                    float t=y/63f,v=x/63f;
-                    float a=t<.4f?.8f*(1-t/.4f):t>.75f?.55f*(t-.75f)/.25f:.06f;
-                    float b=.45f*Mathf.Max(0,1-Math.Min(v,1-v)/.22f);
-                    shade.SetPixel(x,y,new Color(.025f,.02f,.06f,1-(1-a)*(1-b)));
-                }
-                stageShade=ImageTexture.CreateFromImage(shade);
-            }
-            DrawTextureRect(stageShade,new Rect2(Vector2.Zero,Canvas),false);
-        }
-        else if(backdrop=="battle-stage/palier-archives.webp")
-        {
-            // Historical V2 archives use object-fit:contain; never stretch the perspective.
-            var scale=Math.Min(Canvas.X/texture.GetWidth(),Canvas.Y/texture.GetHeight());
-            var size=texture.GetSize()*scale;DrawRect(new Rect2(Vector2.Zero,Canvas),new Color(.025f,.025f,.06f));
-            DrawTextureRect(texture,new Rect2((Canvas-size)/2,size),false);
-        }
-        else DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):stage==BattleStage.AnnexEncounter&&roomName!=TempleAnnexLinks.Find("annexe-faille-nord")?.Title?WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed):Colors.White);
+        DrawTextureRect(texture,new Rect2(Vector2.Zero,Canvas),false,stage==BattleStage.Marsh?WorldClock.ArenaTint(NativeProfile.NoOoluth.SeasonElapsed):stage==BattleStage.AnnexEncounter&&roomName!=TempleAnnexLinks.Find("annexe-faille-nord")?.Title?WorldClock.ArenaTint(NativeProfile.WorldTime.Elapsed):Colors.White);
     }
     private readonly BattleArtSeal artSeal=new();
     private bool ArtSealActive => phase=="action"&&elapsed<motionDuration&&cue!=null&&

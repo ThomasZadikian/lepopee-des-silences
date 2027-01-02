@@ -101,11 +101,11 @@ public partial class NativeCampaignSmoke : Godot.Node
             catch(ConflictException){}
             // Exercise the real SideBattle verdict/reward UI in an isolated second slot.
             var uiFile=Path.Combine(dir,"ui.json");
-            var uiSession=NativeCampaignSession.Create(uiFile,Fixture("Porteur de contrôle",DateTimeOffset.UtcNow,"canon.enemy.veilleur-tapis"),catalog,profiles,[]);
+            var uiSession=NativeCampaignSession.Create(uiFile,Fixture("Porteur de contrôle",DateTimeOffset.UtcNow,PrologueEnemySkills.WatcherKey),catalog,profiles,[]);
             var uiActor=uiSession.View.Allies.Single();
             await uiSession.SendAsync(Guid.NewGuid(),new(TacticalBasicAttack.Key,uiActor.Combatant.Id,uiActor.BasicAttack!.LegalTargetIds.Single()));
             var ui=BattleScreen.CreateForSession(NativeCampaignSession.Resume(uiFile,catalog,profiles),
-                BattleStage.Hall,"Contrôle du combat");
+                BattleStage.PrologueEncounter,"Contrôle du combat");
             if(ui.SceneFilePath!=BattleScreen.ScenePath)throw new Exception("La campagne doit utiliser la scène unique.");
             AddChild(ui);await ui.VerifyCampaignRewardUi();
             var persistedUi=NativeCampaignSession.Resume(uiFile,catalog,profiles);

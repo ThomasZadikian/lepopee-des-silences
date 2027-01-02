@@ -161,7 +161,7 @@ public partial class CampaignMusic : Node
                 if(music.current!=Track.Silence)throw new Exception("Un verdict narratif ou une fuite doit rester sans fanfare.");
                 music.EndBattle(fighter);music.BeginBattle(fighter,"Active");
             }
-            if(VerdictTrack(BattleStage.Hall,"ScriptedDefeat")!=Track.Silence||
+            if(VerdictTrack(BattleStage.PrologueEncounter,"ScriptedDefeat")!=Track.Silence||
                 VerdictTrack(BattleStage.Marsh,"Escaped")!=Track.Silence||
                 VerdictTrack(BattleStage.MinaDream,"Failed")!=Track.Silence)throw new Exception("Mauvaise classification des verdicts.");
             music.ResetCampaign();

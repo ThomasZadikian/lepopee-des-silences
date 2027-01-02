@@ -1,3 +1,4 @@
+using Leds.GameEngine.Domain.Combats.Tactical;
 using Godot;
 
 public partial class MainMenu : Control
@@ -241,8 +242,22 @@ public partial class MainMenu : Control
         {root.SetMeta("prologue_enemy_preview",true);CallDeferred(nameof(OpenPrologueEnemies));return;}
         if(args.Any(a=>a is "--training" or "--training-smoke" or "--horizon-proof-smoke" || a.StartsWith("--horizon-capture=")) && !root.HasMeta("training_started"))
         { root.SetMeta("training_started",true); CallDeferred(nameof(OpenTraining)); return; }
-        if(args.Any(a=>a is "--hall-paint" or "--palier-paint" or "--palace-smoke"))
-        { CallDeferred(nameof(OpenPalaceLab)); return; }
+        if(args.Contains("--decommission-palais-smoke"))
+        {
+            try
+            {
+                if(ResourceLoader.Exists("res://PalacePaintLab.tscn")||
+                    ResourceLoader.Exists("res://assets/battle-stage/hall-vitraux.webp")||
+                    ResourceLoader.Exists("res://assets/battle-stage/palier-archives.webp"))
+                    throw new InvalidOperationException("Ancien Palais présent dans le livrable.");
+                if(CampaignEnemyCatalog.All.Count!=11)
+                    throw new InvalidOperationException("Bestiaire actif modifié.");
+                GD.Print("PALACE_DECOMMISSION_NATIVE_OK : anciennes cartes retirées, onze ennemis de campagne conservés.");
+                GetTree().Quit();
+            }
+            catch(Exception e){GD.PushError(e.Message);GetTree().Quit(1);}
+            return;
+        }
         if(args.Contains("--camp-arrival-preview"))
         {
             if(!root.HasMeta("camp_arrival_preview_started"))
@@ -329,7 +344,6 @@ public partial class MainMenu : Control
         catch(Exception ex){GD.PushError(ex.ToString());GetTree().Quit(1);}
     }
     void OpenTraining() => BattleScreen.OpenPreview(GetTree(),BattleStage.Training);
-    void OpenPalaceLab() => Open("res://PalacePaintLab.tscn");
 
     void Build()
     {

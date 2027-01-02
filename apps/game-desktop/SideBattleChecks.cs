@@ -747,10 +747,10 @@ public partial class SideBattle
         if(IsClearing)PrologueVisualChecks.VerifyLive(this,"duel");
         BattleScreen.Verify();
         CheckLayout(["porteur", "training-fist"], 1, [new(542.307f, 510.981f, 149.181f, 127.947f), new(1055.332f, 487.375f, 92.454f, 104.525f)]);
-        CheckLayout(["porteur", "mina", "mane-canon", "thomas", "veilleur-tapis", "porteur-plateau", "sentinelle-seuil"], 4,
-            [new(519.452f,568.555f,151.788f,127.678f),new(368.752f,553.38f,106.723f,102.343f),
-             new(279.276f,476.556f,111.961f,117.743f),new(588.688f,397.836f,128.275f,120.056f),
-             new(1178.766f,441.464f,126.801f,112.751f),new(1329.573f,491.731f,98.029f,97.147f),new(1049.439f,518.288f,175.743f,158.308f)]);
+        CheckLayout(["porteur", "mina", "mane-canon", "thomas", "prologue-veilleur", "prologue-particule", "porcelaire"], 4,
+            [new(509.41232f,572.79736f,157.21942f,132.24716f),new(353.31973f,557.0793f,110.542175f,106.00546f),
+             new(260.64154f,477.5066f,115.96802f,121.95624f),new(581.126f,395.96918f,132.86572f,124.35278f),
+             new(1192.3202f,441.1586f,109.4458f,120.83865f),new(1348.5243f,493.22467f,106.89746f,80.89728f),new(1058.3656f,520.73126f,143.11157f,69.771545f)]);
         CheckLayout(["porteur", "training-fist", "grand-mannequin", "training-archer"], 1,
             [new(551.56f,506.513f,143.769f,118.614f),new(1111.259f,579.039f,95.796f,100.906f),
              new(1045.915f,466.136f,187.431f,155.91f),new(978.556f,346.929f,84.996f,87.233f)]);
