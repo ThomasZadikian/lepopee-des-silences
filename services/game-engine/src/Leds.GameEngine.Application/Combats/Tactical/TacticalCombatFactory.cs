@@ -60,7 +60,7 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             foreach (var ally in allies.Where(ally => ally.IsDefeated))
                 ally.Revive(1);
         var allyPositions = allies.Select((ally, index) => new SideBattlePosition(
-            index == 0 ? SideBattleRank.Front : InitialRank(ally, SideBattleRank.Middle), index)).ToArray();
+            InitialAllyRank(ally,index), index)).ToArray();
         var enemyPositions = enemies.Select((enemy, index) => new SideBattlePosition(
             enemy.EnemyTalents?.InitialRank ?? InitialRank(enemy, SideBattleRank.Front), index)).ToArray();
         var equipment = allies.ToDictionary(
@@ -139,6 +139,18 @@ public sealed class TacticalCombatFactory : ITacticalCombatFactory
             crackedTrayReport: normalRun && memory.Contains(HallCrackedTrayEffects.Report)
                 && !memory.Contains(HallCrackedTrayEffects.ReportConsumed));
     }
+
+    // Campaign formation is keyed by identity, not roster order or archetype.
+    // Unknown allies keep the generic role-based fallback; scripted encounters
+    // that explicitly author positions are unaffected.
+    private static SideBattleRank InitialAllyRank(Combatant actor,int index) =>
+        actor.SourceDefinitionKey.ToLowerInvariant() switch
+        {
+            "character.player.self" or "player.self" or "archetype.porteur" => SideBattleRank.Front,
+            "character.mina" or "character.thomas" => SideBattleRank.Middle,
+            "character.mane" => SideBattleRank.Back,
+            _ => index == 0 ? SideBattleRank.Front : InitialRank(actor,SideBattleRank.Middle)
+        };
 
     private static SideBattleRank InitialRank(Combatant actor, SideBattleRank defaultRank) =>
         actor.Archetype.ToLowerInvariant() switch

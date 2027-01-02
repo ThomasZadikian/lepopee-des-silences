@@ -69,7 +69,7 @@ internal static class HorizonLayout
             if(seat.Boss&&n<=1)y=680;
             if(seat.Dead)y=Math.Clamp(y+18,480,725);
             var foot=RankPoint(seat.Rank,seat.Ally,y,SoloBoss(all));
-            float height=seat.Figure switch{ "porteur"=>91,"thomas"=>102,"mina"=>77,"mane-canon"=>88,"prologue-veilleur"=>103,"prologue-particule"=>82,"prologue-salamandre"=>304,"wolf"=>105,"mina-earth-golem"=>132,_=>Math.Clamp(old.Bounds.Size.Y*Design.Y/size.Y*.74f,seat.Boss?155:62,seat.Boss?300:140)};
+            float height=seat.Figure switch{ "porteur"=>91,"thomas"=>102,"mina"=>77,"mane-canon"=>88,"prologue-veilleur"=>103,"prologue-particule"=>82,"prologue-salamandre"=>228,"wolf"=>105,"mina-earth-golem"=>132,_=>Math.Clamp(old.Bounds.Size.Y*Design.Y/size.Y*.74f,seat.Boss?155:62,seat.Boss?300:140)};
             // Existing frame aspect from the atlas stays intact, including poses and feet.
             float factor=P(0,height).Y/Math.Max(1,old.Bounds.Size.Y);
             var bounds=old.Bounds.Size*factor;
@@ -89,7 +89,7 @@ internal static class HorizonLayout
         var f=Project(ss,Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground);
         if(Math.Abs(f[ss[0].Id].Bounds.Size.Y-P(0,91).Y)>.02f||f[ss[0].Id].Foot.DistanceTo(RankPoint(0,true,580))>.02f)throw new Exception("Horizon : projection incohérente.");
         var boss=ss[1] with {Figure="prologue-salamandre",Boss=true};var big=Project([ss[0],boss],Logical,1.5f,BattleProjection.FloorProfile.PrologueUnderground)[boss.Id];
-        if(big.Foot.DistanceTo(RankPoint(0,false,680,true))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,304).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
+        if(big.Foot.DistanceTo(RankPoint(0,false,680,true))>.01f||Math.Abs(big.Bounds.Size.Y-P(0,228).Y)>.02f)throw new Exception("Horizon : le boss doit rester sur son rang à sa taille de référence.");
         if(TargetPanel(0,1).Size.Y>=P(0,250).Y||TargetPanel(2,5).End.Y>Logical.Y||
             !TurnBanner.Intersects(TurnFigure)||TurnFigure.Position.Y>=TurnBanner.Position.Y||
             TurnFigure.End.Y<=TurnBanner.End.Y||TurnFigure.Position.Y<P(0,82).Y||

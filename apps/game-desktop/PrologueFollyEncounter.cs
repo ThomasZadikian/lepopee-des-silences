@@ -127,14 +127,24 @@ internal static class PrologueFollyEncounter
         if(delta<=0||delta>50)throw new Exception($"Chuchotement : dommages de zone incohérents ({delta}).");
         var giant=StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory).RequireActiveTacticalCombat();
         var salamander=giant.Enemies.Single();
-        if(salamander.DisplayName!="Salamandre géante"||salamander.MaxVitality!=450||salamander.Rarity!="Uncommon"||
-           salamander.EnemyTalents?.Progression.Level!=2||salamander.EffectiveAttackPower!=12||
-           salamander.EffectiveDefense!=10||salamander.EffectiveMagicAttack!=9||salamander.EffectiveMagicDefense!=8||
+        if(salamander.DisplayName!="Salamandre géante"||salamander.MaxVitality!=280||salamander.MaxMana!=140||salamander.Mana!=140||giant.RankOf(salamander)!=SideBattleRank.Middle||salamander.Rarity!="Uncommon"||
+           salamander.EnemyTalents?.Progression.Level!=2||salamander.EffectiveAttackPower!=9||
+           salamander.EffectiveDefense!=8||salamander.EffectiveMagicAttack!=12||salamander.EffectiveMagicDefense!=9||
            salamander.EffectiveSpeed!=7||salamander.EffectiveFocus!=2)
             throw new Exception("Caractéristiques définitives de la Salamandre géante absentes.");
-        if(salamander.Skills.Single().DisplayName!="Gerbe de flamme"||ElementalCombatRules.SkillElement(salamander.Skills.Single())!=EmotionalType.Fire||
+        if(salamander.Skills.Single().ManaCost!=19||salamander.Skills.Single().BasePower!=9||salamander.Skills.Single().DisplayName!="Gerbe de flamme"||ElementalCombatRules.SkillElement(salamander.Skills.Single())!=EmotionalType.Fire||
            salamander.EnemyTalents.Entries.Count!=2||!salamander.EnemyTalents.Entries.Any(e=>e.Name=="Aura brûlante"))
             throw new Exception("Talents de la Salamandre géante absents.");
+        foreach(var ally in giant.Allies)
+        {
+            var expected=ally.SourceDefinitionKey switch
+            {
+                "character.player.self"=>SideBattleRank.Front,"character.mane"=>SideBattleRank.Back,
+                "character.mina" or "character.thomas"=>SideBattleRank.Middle,
+                _=>throw new Exception("Héros de campagne inconnu.")
+            };
+            if(giant.RankOf(ally)!=expected)throw new Exception("Rang de départ du héros incorrect : "+ally.SourceDefinitionKey);
+        }
         var session=SideBattleSession.StartScenario(StartSalamander("Test Hisore",DateTimeOffset.UtcNow,inventory),inventory);
         var actual=session.Run.RequireActiveTacticalCombat();
         var boss=actual.Enemies.Single();
@@ -151,12 +161,12 @@ internal static class PrologueFollyEncounter
         }
         foreach(var pulse in seen.Where(e=>e.SkillKey==PrologueEnemySkills.BurningAura))
             if(!pulse.Automatic||pulse.ActorId!=boss.Id.Value||pulse.Impacts.Count!=4||
-               pulse.Impacts.Any(i=>i.VitalityDelta+i.GuardAbsorbed!=2||i.PeriodicEffect?.EffectKey!=PrologueEnemySkills.BurningAura))
+               pulse.Impacts.Any(i=>i.VitalityDelta+i.GuardAbsorbed!=4||i.PeriodicEffect?.EffectKey!=PrologueEnemySkills.BurningAura))
                 throw new Exception("L’aura doit être un effet léger distinct, automatique et global.");
         casts=seen.Count(e=>e.SkillKey==PrologueEnemySkills.FlameBreath&&e.Impacts.Count==4);
         if(pulses!=2||casts<1||seen.Count(e=>e.ActorId==boss.Id.Value&&e.Kind=="Turn")!=pulses)
             throw new Exception("Aura ou gerbe non exécutée durant deux tours ennemis réels.");
-        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 450 PV, Feu, quatre cibles, aura passive à chaque tour.");
+        Godot.GD.Print("GIANT_SALAMANDER_OK : niveau, rareté, 280 PV, 140 PM, Feu, quatre cibles, rangs de départ, aura passive à chaque tour.");
         Godot.GD.Print("PROLOGUE_ENEMIES_OK : deux innés, immunité directe sans immunité périodique, ciblage et dégâts de zone.");
     }
 }

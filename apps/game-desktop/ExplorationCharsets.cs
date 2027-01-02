@@ -134,6 +134,7 @@ internal static class ExplorationCharsets
     }
     internal static void Verify()
     {
+        ExplorationCamera.Verify();
         foreach(string id in HeroKeys)VerifyWalkingSheet(id,WalkPath(id));
         var look=new Attention();
         var first=look.Face(Vector2.Down,Vector2.Right*70,80,.1f,true);

@@ -4,6 +4,7 @@ using System.Text.Json;
 /// <summary>Isolated presentation of the next Temple room. It never writes or replaces a campaign save.</summary>
 public partial class TempleFolie : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     [Signal] public delegate void ThresholdRequestedEventHandler(string side);
 
     const float Speed=185;
@@ -217,6 +218,7 @@ public partial class TempleFolie : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if(CanExplore&&!arts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(transitioning||encounterOpening)return;
         if(connected&&inventory.FolieEncounters.Pending)
         {
@@ -349,6 +351,8 @@ public partial class TempleFolie : Node2D
         world.Scale=Vector2.One*(fit*zoom);
         var min=viewport-extent*world.Scale;var want=viewport*.5f-focus*world.Scale;
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
+        if(connected&&!arriving&&!arrivalDialogue.Active&&!overviewCapture)explorationCamera.Apply(world,viewport,extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else explorationCamera.Suspend();
         ExplorationCharsets.Place(hero,foot,TempleScene.HeroCellSize,row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         lights.Update(foot,TempleScene.HeroCellSize/128,flip,dt);

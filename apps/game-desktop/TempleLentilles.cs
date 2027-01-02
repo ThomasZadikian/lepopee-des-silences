@@ -4,6 +4,7 @@ using System.Text.Json;
 // Native basement exploration and one-time introduction to the four Arts.
 public partial class TempleLentilles : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     const float Speed=185;
     static readonly int[] Rows=[0,1,2,4,3];
     readonly bool reduced=PlayerPreferences.Current.Reduced;
@@ -179,6 +180,7 @@ public partial class TempleLentilles : Node2D
     void RevealOrClose(){RevealText();}
     public override void _UnhandledInput(InputEvent e)
     {
+        if(connected&&!preview&&!transitioning&&!arrivalActive&&!PuzzleBusy&&!dialog.Visible&&!notebook.IsOpen&&!quickArts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(arrivalActive)
         {
             if(arrivalReady&&e is InputEventKey{Pressed:true,Echo:false} k&&GameControls.Advance(k))
@@ -271,7 +273,8 @@ public partial class TempleLentilles : Node2D
     void Layout(float moved,float dt)
     {
         float fit=Math.Min(viewport.X/extent.X,viewport.Y/extent.Y);
-        world.Scale=Vector2.One*fit;world.Position=(viewport-extent*fit)*.5f;
+        if(connected&&!preview)explorationCamera.Apply(world,viewport,extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else{explorationCamera.Suspend();world.Scale=Vector2.One*fit;world.Position=(viewport-extent*fit)*.5f;}
         float depth=Mathf.Clamp((foot.Y/extent.Y-.33f)/.63f,0,1);
         float size=TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f));
         ExplorationCharsets.Place(hero,foot,size,row,ExplorationCharsets.Frame(steps,moved>.01f),flip);

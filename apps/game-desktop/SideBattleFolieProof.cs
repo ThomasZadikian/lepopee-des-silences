@@ -105,7 +105,10 @@ public partial class SideBattle
                         }
                     }
                     if(actions.Count>0)
-                        order=actions.OrderByDescending(a=>a.Power>=a.Hp)
+                        // This scenario must exercise the real Perce-nuit from the new formation;
+                        // otherwise the stronger new rank setup may finish the fight before painting it.
+                        order=actions.OrderByDescending(a=>temple&&!templePaintChecked&&a.Order.Key==PorteurInnate.Key)
+                            .ThenByDescending(a=>a.Power>=a.Hp)
                             .ThenByDescending(a=>a.Particle).ThenByDescending(a=>a.Power).First().Order;
                     else if(actor.LegalMoveRanks?.Contains("front")==true)
                         order=new("move",id,Rank:"front");

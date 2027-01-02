@@ -2,6 +2,7 @@ using Godot;
 
 public partial class ClearingIntro : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     // The scenario encounter owns combat rules; this scene only choreographs the introduction.
     [Signal] public delegate void CombatRequestedEventHandler();
     enum Beat { FadeIn, OpeningPause, Walk1, Look1, Walk2, LookWest, FirstLine, Walk3, LookCenter,
@@ -193,6 +194,7 @@ public partial class ClearingIntro : Node2D
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(afterCombat&&beat==Beat.FreeWalk&&freeNotebook?.IsOpen!=true&&freePause?.Visible!=true&&quickClearingArts?.BlocksMovement!=true&&explorationCamera.Handle(e,ExplorationCameraProfile.Middle)){GetViewport().SetInputAsHandled();return;}
         if(afterCombat&&beat==Beat.ExitFade)return;
         if(afterCombat&&beat==Beat.FreeWalk&&HandleFreeInput(e))return;
         if(e is InputEventKey{Pressed:true,Echo:false} k)

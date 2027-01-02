@@ -268,6 +268,8 @@ public partial class ClearingIntro
         zoom=Mathf.MoveToward(zoom,targetZoom,dt*1.5f);
         world.Scale=Vector2.One*zoom;
         world.Position=(mapSize/2-heroFoot*zoom).Clamp(mapSize*(1-zoom),Vector2.Zero);
+        if(beat==Beat.FreeWalk)explorationCamera.Apply(world,mapSize,mapSize,heroFoot,dt,reducedMotion,ExplorationCameraProfile.Middle);
+        else explorationCamera.Suspend();
         var targetTrack=(heroFoot-mapSize/2)*new Vector2(.105f,.061f);
         track=reducedMotion?Vector2.Zero:track.Lerp(targetTrack,1-Mathf.Exp(-dt*3.4f));
         ApplyDecorTravel();

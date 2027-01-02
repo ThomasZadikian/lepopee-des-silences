@@ -5,6 +5,7 @@ using System.Text.Json;
 // The unbuilt lower floor remains a context-only boundary.
 public partial class TempleGallery : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     const float Speed=185;
     static readonly int[] Rows=[0,1,2,4,3];
     readonly Queue<Vector2> path=new();
@@ -246,6 +247,7 @@ public partial class TempleGallery : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if(connected&&!preview&&!transitioning&&!dialog.Visible&&!notebook.IsOpen&&!quickGalleryArts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(preview||transitioning)return;
         if(dialog.Visible)
         {
@@ -348,7 +350,8 @@ public partial class TempleGallery : Node2D
     void Layout(float moved,float dt)
     {
         float fit=Math.Min(viewport.X/extent.X,viewport.Y/extent.Y);
-        world.Scale=Vector2.One*fit;world.Position=(viewport-extent*fit)*.5f;
+        if(connected&&!preview)explorationCamera.Apply(world,viewport,extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else{explorationCamera.Suspend();world.Scale=Vector2.One*fit;world.Position=(viewport-extent*fit)*.5f;}
         float depth=Mathf.Clamp((foot.Y/extent.Y-.33f)/.63f,0,1);
         float size=TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f));
         ExplorationCharsets.Place(hero,foot,size,row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
@@ -510,7 +513,18 @@ public partial class TempleGallery : Node2D
             NativePrologueInventory.Equivalent(expectedPainting.Export(),NativeProfile.Inventory.Export()),
             "Échap referme le tableau, sans paiement supplémentaire");
         Go(entrance);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
-        Require(paintingBubble is ObservationButton&&paintingBubble.Visible,"loupe du tableau visible depuis l’entrée de la carte");
+        // The close camera deliberately hides remote objects outside the viewport.
+        // A marker may not be clamped to a misleading screen border.
+        var anchor=new Vector2(paintingSurface.Average(p=>p.X),paintingSurface.Max(p=>p.Y));
+        bool projected=NativeUi.TryWorldMarkerBounds(world.Transform,anchor,viewport,paintingBubble.CustomMinimumSize,0,out var bounds);
+        Require(paintingBubble is ObservationButton&&paintingBubble.Visible==projected&&
+            (!projected||paintingBubble.Position.IsEqualApprox(bounds.Position)),"loupe ancrée au tableau si celui-ci est dans le cadre");
+        Require(Grid.Path(foot,observationPoint).Length>0,"le tableau reste accessible malgré le défilement");
+        Go(observationPoint);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
+        for(int i=0;i<15;i++)Tick(.05f,false);
+        Require(paintingBubble.Visible&&paintingBubble.Size.X<=40,"la loupe réapparaît à l’approche du tableau");
+        Go(entrance);for(int i=0;i<2000&&path.Count>0;i++)Tick(.05f,false);
+        Require(foot.DistanceTo(entrance)<20,"retour libre après l’approche caméra");
         GD.Print("TEMPLE_GALLERY_PAINTING_OK : observation facultative, loupe, 0,5 % par héros, annulation et retour libre.");
         Require(scenery.Pieces.Where(p=>p.Radius.X>0).All(p=>!Grid.Can(p.Foot-new Vector2(0,p.Radius.Y*.38f))),"collisions des accessoires au sol");
         GD.Print($"TEMPLE_GALLERY_OK : 16 couches, {scenery.Pieces.Count} accessoires, {scenery.WalkableCells} cellules, entrée → salle ouest → escalier → entrée sans transition.");

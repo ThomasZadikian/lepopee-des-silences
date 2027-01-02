@@ -5,6 +5,7 @@ using System.Text.Json;
 // contract as existing temple rooms. Contents are deliberately inert.
 public partial class TempleAnnex : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     [Export] public string RoomId {get;set;}="";
     TempleAnnexLinks.Link link=null!;
     Node2D world=null!;
@@ -139,6 +140,7 @@ public partial class TempleAnnex : Node2D
     void OpenMenu(){if(!CanExplore)return;gatherables?.Cancel();path.Clear();arts.CancelContext();menu.PresentPause(notebook,menu.Hide);}
     public override void _UnhandledInput(InputEvent e)
     {
+        if(CanExplore&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(transitioning||encounterOpening)return;
         if(PrayerDialogueOpen){PrayerInput(e);return;}
         if(RelicDialogueOpen){RelicInput(e);return;}
@@ -217,7 +219,8 @@ public partial class TempleAnnex : Node2D
     {
         var size=GetViewportRect().Size;
         float fit=Math.Min(size.X/extent.X,size.Y/extent.Y);
-        world.Scale=Vector2.One*fit;world.Position=(size-extent*fit)*.5f;
+        if(connected)explorationCamera.Apply(world,size,extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else{explorationCamera.Suspend();world.Scale=Vector2.One*fit;world.Position=(size-extent*fit)*.5f;}
         float depth=Mathf.Clamp((foot.Y/extent.Y-.33f)/.63f,0,1);
         ExplorationCharsets.Place(hero,foot,TempleScene.HeroCellSize*(reduced?1:Mathf.Lerp(1,.8f+.3f*depth,.45f)),row,ExplorationCharsets.Frame(steps,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;

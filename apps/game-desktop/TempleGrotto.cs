@@ -3,6 +3,7 @@ using System.Text.Json;
 
 public partial class TempleGrotto : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     const float Speed=132,Cell=104;
     static readonly int[] Rows=[0,1,2,4,3];
     readonly bool reduced=PlayerPreferences.Current.Reduced;
@@ -249,6 +250,7 @@ public partial class TempleGrotto : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if(CanExplore&&!arts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(transitioning)return;
         if(inventory.Grotto.Pending)
         {
@@ -344,6 +346,8 @@ public partial class TempleGrotto : Node2D
         }
         world.Scale=Vector2.One*(fit*zoom);var min=viewport-scenery.Extent*world.Scale;var want=viewport*.5f-focus*world.Scale;
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
+        if(connected&&!overview&&!StoryBusy&&!arriving&&!arrivalDialogue.Active)explorationCamera.Apply(world,viewport,scenery.Extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else explorationCamera.Suspend();
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;
         scenery.PassageMarkersVisible=connected&&CanExplore&&!arts.BlocksMovement;

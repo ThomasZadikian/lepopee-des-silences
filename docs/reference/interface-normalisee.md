@@ -26,3 +26,13 @@ Le groupe carte, titre, horloge, saisons et quêtes choisit le côté opposé lo
 Les panneaux de lecture s’ajustent au contenu et aux boutons, sans élargir inutilement une confirmation d’une phrase. L’animation de marche ralentit de 10 % de plus (cadence visuelle seulement, pas la vitesse de déplacement).
 
 Le Voile d'exploration du Porteur utilise le cycle partagé `ExplorationVeilCycle` : 5 secondes actives, puis 10 secondes de recharge, sans consommation de PM. L'Art de combat demeure distinct.
+
+### Retours de combat — passe 4
+
+- La taille de référence des effets transitoires passe de 120 à 90 unités logiques (−25 %), avec un seuil discret ; les placements, impacts, états persistants et zones de couverture restent indépendants de la taille des cibles.
+- La récupération naturelle de PM est regroupée dans le bandeau de tour (chiffres et étoiles bleues), sans étape de lecture supplémentaire. Les ticks de dégâts/soins, instantanés et les résultats du moteur restent distincts.
+- Les fiches héritent des dimensions de leur panneau précédent jusqu’au calcul de taille définitive du nouvel onglet. Le descriptif d’état conserve la valeur périodique calculée et la cadence, sans répéter la prochaine échéance ni la puissance par cumul.
+
+### Caméra d'exploration mutualisée
+
+Trois profils de référence pour une hauteur logique de 941 px : proche (1,08, grotte de la Salamandre), intermédiaire (1,00, camp/ville/clairière) et large (0,78, jungle). La taille du sprite, les collisions et la distance de déplacement ne changent pas : seul le monde rendu est transformé. Une carte entièrement visible est centrée ; une carte plus grande défile en suivant doucement le Porteur, avec bornes sur chaque axe. F7 fait défiler les trois profils sans bouton, uniquement pendant l'exploration ; la sélection manuelle reste dans la scène et ne modifie pas les réglages de sauvegarde. F8 reste réservé au diagnostic climatique. Les scènes scriptées, aperçus et cinématiques conservent leurs cadrages dédiés ; le mode mouvement réduit applique les déplacements de caméra sans interpolation. L'épreuve `EXPLORATION_CAMERA_PROFILES_OK` vérifie les valeurs de référence, le cycle et les bornes.

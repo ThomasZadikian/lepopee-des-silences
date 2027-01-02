@@ -99,7 +99,9 @@ public partial class SideBattle
         CommandKey(Key.Enter);
         await DrawPage("analysis");
         if(horizonTab!="Talents"||horizonDialog?.Tabs.ContainsKey("Statistiques")!=true)throw new Exception("Navigation entre les talents impossible.");
+        var beforeTabBounds=horizonDialog.PanelBounds;
         horizonDialog.Tabs["Statistiques"].EmitSignal(Button.SignalName.Pressed);
+        if(horizonDialog.PanelBounds!=beforeTabBounds)throw new Exception("La fiche ne doit pas revenir à une pleine hauteur transitoire entre deux onglets.");
         if(horizonTab!="Statistiques")throw new Exception("Statistiques inaccessibles.");
         CommandKey(Key.Escape);
         CommandKey(Key.P);
@@ -160,7 +162,7 @@ public partial class SideBattle
         var poison=new CombatantStatusEffectDto(CampaignStatusCatalog.PoisonKey,"Poison","DamageOverTime","None",
             7,3,false,21,3*CombatTime.TicksPerTurn,false,SignedPerTickAmount:-21,TickIntervalTurns:1,NextTickInTurns:1);
         var poisonText=string.Join(" ",StatusDescription(poison));
-        if(!poisonText.Contains("-21 PV")||!poisonText.Contains("7 %")||poisonText.Contains("sans remettre")||poisonText.Contains("avant garde")||
+        if(!poisonText.Contains("-21 PV")||poisonText.Contains("Chaque cumul")||poisonText.Contains("Prochain déclenchement")||poisonText.Contains("sans remettre")||poisonText.Contains("avant garde")||
             StatusDuration(poison)!="3 tours restants")
             throw new Exception("Le descriptif doit refléter l’intensité cumulée et l’échéance réelle du poison.");
         GD.Print("BATTLE_STATUS_DETAIL_OK : clic réel, état individuel, durée/cumul, fermeture sans commande.");
@@ -559,6 +561,14 @@ public partial class SideBattle
             throw new Exception("Les impacts résolus doivent afficher leurs dégâts, soins et garde près de la cible, sans inventer de dégâts.");
         var tick=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[periodic with{PeriodicEffect=new("Poison",[enemy.Id])}]);
         var snapshot=TacticalCombatEventDto.Tick(enemy.Id,"Loup",[capacity]);
+        var regen=new TacticalImpactDto(enemy.Id,0,false,PeriodicEffect:new("Régénération du mana",[enemy.Id],"combat.mana-regeneration"),ManaRestored:5);
+        var groupedTurn=TurnManaPresentation.Coalesce([tick with{Impacts=[periodic,regen]},TacticalCombatEventDto.Turn(enemy.Id,"Loup")]);
+        var playerTurn=TurnManaPresentation.Coalesce([tick with{Impacts=[regen]}]);
+        if(groupedTurn.Length!=2||groupedTurn[0].Impacts.Count!=1||groupedTurn[0].Impacts[0]!=periodic||
+            groupedTurn[1].Kind!="Turn"||groupedTurn[1].Impacts.Single()!=regen||playerTurn.Length!=1||
+            playerTurn[0].Kind!="Turn"||playerTurn[0].Impacts.Single()!=regen)
+            throw new Exception("La régénération appartient à l’annonce du tour, sans rejouer les vrais ticks.");
+        GD.Print("TURN_MANA_PRESENTATION_OK");
         if(!HasAudibleImpact(tick)||HasAudibleImpact(tick with{Impacts=[missed,dodged,immune,capacity,heal]})||ActionName(tick)!="Poison"||Readout(capacity)!=""||BattleMotionTiming.ReadoutRows(capacity)!=0||
            BattleMotionTiming.ReadoutRows(landed with{Effectiveness="Weak"})!=2||
            BattleMotionTiming.Present(snapshot,0,false).Total!=0)

@@ -66,6 +66,7 @@ public partial class SideBattle
         if(guided)horizonTab=CurrentLesson?.Tab??"Essentiel";
         bool report=panel is "journal" or "meter" or "menu";
         if(!inspect&&!report){HideHorizonModal();return false;}
+        Rect2? previousBounds=HorizonModalOpen?horizonDialog!.PanelBounds:null;
         HideHorizonModal();
         if(inspect&&roster.FirstOrDefault(u=>u.Combatant.Id==inspecting) is {} unit)
         {
@@ -74,7 +75,7 @@ public partial class SideBattle
             var dialog=new HorizonDialog();string sub=known?$"Niveau {unit.Level??1} · {RarityFrench(c.Rarity)} · {BattleDossierPanel.Register(c.NaturalEmotionalRegister)} · {Rank(unit.Rank)}":"Analyse requise";
             string[] tabs=known?["Essentiel","Statistiques","Talents","États"]:["Essentiel","États"];
             if(!tabs.Contains(horizonTab))horizonTab="Essentiel";
-            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,tabs,horizonTab,tab=>{if(guided)return;statusRevealKey=null;horizonTab=tab;Controls();},CloseHorizonModal);
+            dialog.Build("FICHE DE COMBAT",c.DisplayName,sub,picture,serif,tabs,horizonTab,tab=>{if(guided)return;statusRevealKey=null;horizonTab=tab;Controls();},CloseHorizonModal,guided?HorizonLayout.Modal:previousBounds);
             Control? reveal=null;
             // Statuses are visible evidence in battle, regardless of what the
             // bestiary knows about this species. Reading them must not reveal

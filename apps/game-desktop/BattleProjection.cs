@@ -60,7 +60,7 @@ internal static class BattleProjection
         ["prologue-veilleur"] = (1.58,.78,1.3,1),
         ["prologue-particule"] = (1.05,1.1,.95,1),
         ["guette-vase"] = (1.7,2.02,1.58,1.84),
-        ["prologue-salamandre"] = (2.05,1.76,1.65,1.8),
+        ["prologue-salamandre"] = (1.5375,1.76,1.2375,1.8),
         ["porteur"] = (1.6, 0.983367983368, 1.2, 1.18584070796),
         ["mina-earth-golem"]=(2.18,.92,1.90,.92),
         ["mina"] = (1.31, 0.859243697479, 1.01, 0.91875),

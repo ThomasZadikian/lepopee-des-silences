@@ -14,7 +14,7 @@ public sealed class CampaignEnemyCatalogTests
         {
             ["intro.wolf"]=100,["intro.veilleur"]=52,["intro.particule"]=39,
             ["intro.porcelaire"]=95,["intro.mue"]=89,["intro.lithophage"]=135,
-            ["intro.salamandre"]=450,["intro.fantome-guerres"]=140,["intro.allie-tombe"]=49,
+            ["intro.salamandre"]=280,["intro.fantome-guerres"]=140,["intro.allie-tombe"]=49,
             ["noooluth.guette-vase"]=164,["story.mina.dream.eye"]=8500
         };
         Assert.Equal(expected.Count,CampaignEnemyCatalog.All.Count);
@@ -28,6 +28,40 @@ public sealed class CampaignEnemyCatalogTests
         }
         Assert.Equal(60,CampaignEnemyCatalog.Spawn(CampaignEnemyCatalog.Wolf).CurrentVitality);
         Assert.Throws<ArgumentException>(()=>CampaignEnemyCatalog.Spawn("unknown"));
+    }
+
+    [Fact]
+    public void Salamander_spawns_with_authored_combat_balance_and_mana()
+    {
+        var boss=CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey);
+        Assert.Equal(280,boss.MaxVitality);
+        Assert.Equal(140,boss.MaxMana);
+        Assert.Equal(140,boss.Mana);
+        Assert.Equal(9,boss.EffectiveAttackPower);
+        Assert.Equal(12,boss.EffectiveMagicAttack);
+        Assert.Equal(8,boss.EffectiveDefense);
+        Assert.Equal(9,boss.EffectiveMagicDefense);
+        Assert.Equal(SideBattleRank.Middle,boss.EnemyTalents!.InitialRank);
+        var breath=Assert.Single(boss.Skills);
+        Assert.Equal(19,breath.ManaCost);
+        Assert.Equal(9,breath.BasePower);
+        Assert.Equal(4,PrologueEnemySkills.BurningAuraDamage);
+    }
+
+    [Fact]
+    public void Campaign_hero_starting_ranks_are_independent_of_party_order()
+    {
+        var run=Leds.GameEngine.UnitTests.Common.Factories.TestGameEngineFactory.CreateRun();
+        var room=run.CurrentRoom;
+        var node=room.Nodes.First(n=>n.EventType==Leds.GameEngine.Domain.Nodes.NodeEventType.Combat);
+        var expected=new (string,SideBattleRank)[]{("character.mane",SideBattleRank.Back),
+            ("character.mina",SideBattleRank.Middle),("character.thomas",SideBattleRank.Middle),("character.player.self",SideBattleRank.Front)};
+        var allies=expected.Select(e=>Combatant.Create(CombatantId.New(),e.Item1,e.Item1,CombatantSide.Player,"Protagonist",50,50,0,0,20,0)).ToArray();
+        var roster=new Leds.GameEngine.Application.Combats.CombatRoster(allies,[CampaignEnemyCatalog.Spawn(PrologueEnemySkills.SalamanderKey)],
+            false,false,false,0,false,0,false,false,false,false,false,false,false,null);
+        var battle=new Leds.GameEngine.Application.Combats.Tactical.TacticalCombatFactory().CreateFromRoster(CombatId.New(),roster,room,node.Id,run,DateTime.UtcNow);
+        foreach(var (key,rank) in expected)Assert.Equal(rank,battle.RankOf(battle.Allies.Single(x=>x.SourceDefinitionKey==key)));
+        Assert.Equal(SideBattleRank.Middle,battle.RankOf(battle.Enemies.Single()));
     }
 
     [Fact]

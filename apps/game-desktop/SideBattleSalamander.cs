@@ -25,7 +25,7 @@ public partial class SideBattle
         float top=targets.Min(target=>target.Y)-24,bottom=targets.Max(target=>target.Y)+30;
         var axis=new Vector2(far,(top+bottom)*.5f)-mouth;
         float length=axis.Length()*reach/.93f;
-        float height=Mathf.Lerp(18,Math.Max(155,bottom-top+116),Mathf.Sqrt(reach));
+        float height=Mathf.Lerp(18,Math.Max(116,(bottom-top+116)*.75f),Mathf.Sqrt(reach));
         // The narrow painted tip is at (745,142) in every 768x256 cell.
         var pivot=new Vector2(745f/BreathCellWidth,142f/BreathCellHeight);
         var size=new Vector2(length,height);

@@ -244,7 +244,7 @@ public partial class SideBattle : Control
     }
     private void Enqueue(IEnumerable<TacticalCombatEventDto> events)
     {
-        foreach (var e in events) queue.Enqueue(e);
+        foreach (var e in TurnManaPresentation.Coalesce(events)) queue.Enqueue(e);
     }
     private void Next()
     {
@@ -294,7 +294,22 @@ public partial class SideBattle : Control
             RebuildPresentation();
         }
     }
-    private void BeginTurn() => Phase("turn",HorizonLayout.TurnDuration(reduced));
+    private void BeginTurn()
+    {
+        Phase("turn",HorizonLayout.TurnDuration(reduced));
+        ResetImpactFeedback();
+        if(cue==null)return;
+        // Explicit and synthetic player announcements share one boundary.
+        if(session.View.ActiveCombatantId==cue.ActorId)
+            announced=(session.View.Id,session.View.RoundNumber,cue.ActorId);
+        if(cue.Impacts.Count==0)return;
+        CaptureFeedbackAnchors(cue);
+        replay.Contact(cue);replay.Finish(cue,session.View,queue);RebuildPresentation();
+        impactHold=Math.Max(.25f,duration-feedbackFade);hit=true;impactShownAt=0;
+        LayoutImpactReadouts(cue);
+        foreach(var target in FeedbackTargets(cue))
+            journal.Add($"{cue.ActorName} · {string.Join(" · ",target.Lines.Select(l=>l.Text))}");
+    }
 
     private void StartActionCue()
     {

@@ -4,6 +4,7 @@ using Leds.GameEngine.Domain.Runs;
 
 public partial class TempleFern : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     const float Speed=132,Cell=104;
     static readonly int[] Rows=[0,1,2,4,3];
     readonly bool reduced=PlayerPreferences.Current.Reduced;
@@ -192,6 +193,7 @@ public partial class TempleFern : Node2D
     }
     public override void _UnhandledInput(InputEvent e)
     {
+        if(CanExplore&&!arts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(transitioning||HandleFernStoryInput(e)||HandleObservationInput(e))return;
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})menu.Hide();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||arts.HandleInput(e))return;
@@ -280,6 +282,8 @@ public partial class TempleFern : Node2D
         }
         world.Scale=Vector2.One*(fit*zoom);var min=viewport-scenery.Extent*world.Scale;var want=viewport*.5f-focus*world.Scale;
         world.Position=new(min.X>0?min.X*.5f:Mathf.Clamp(want.X,min.X,0),min.Y>0?min.Y*.5f:Mathf.Clamp(want.Y,min.Y,0));
+        if(connected&&!overview&&!StoryActive)explorationCamera.Apply(world,viewport,scenery.Extent,foot,dt,reduced,ExplorationCameraProfile.Close);
+        else explorationCamera.Suspend();
         if(StoryActive)world.Position+=FernShake;
         ExplorationCharsets.Place(hero,foot,Cell,row,ExplorationCharsets.Frame(distance,moved>.01f),flip);
         hero.ZIndex=TempleAtriumScenery.Depth(foot.Y)+1;LayoutFernStoryActors();scenery.ExitConnected=inventory.FernIntroComplete&&!StoryActive;scenery.PassageMarkersVisible=connected&&CanExplore&&!arts.BlocksMovement;scenery.Update(foot,focus,flip,dt);

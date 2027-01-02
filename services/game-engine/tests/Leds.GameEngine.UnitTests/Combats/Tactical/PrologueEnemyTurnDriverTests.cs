@@ -28,7 +28,7 @@ public sealed class PrologueEnemyTurnDriverTests
         casts.Select(e => e.SkillKey).Should().Equal(PrologueEnemySkills.BurningAura, PrologueEnemySkills.FlameBreath);
         casts[0].Automatic.Should().BeTrue();
         casts[0].Visual.Should().Be("heat-wave");
-        casts[0].Impacts.Single(i => i.CombatantId == survivor.Id.Value).VitalityDelta.Should().Be(2);
+        casts[0].Impacts.Single(i => i.CombatantId == survivor.Id.Value).VitalityDelta.Should().Be(4);
         casts[0].Impacts.Single(i => i.CombatantId == fragile.Id.Value).Defeated.Should().BeTrue();
         casts[1].Automatic.Should().BeFalse();
         casts[1].ThreatenedTargetIds.Should().Equal(survivor.Id.Value);

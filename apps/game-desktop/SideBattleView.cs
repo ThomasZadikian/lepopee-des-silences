@@ -602,7 +602,16 @@ public partial class SideBattle
             HPanel(HorizonLayout.TurnBanner,HorizonLayout.Glass,HorizonLayout.GlassBorder);
             Portrait(cue.ActorId,HorizonLayout.TurnFigure,full:true);
             HText("TOUR",832,135,13,HorizonLayout.Muted,370);
-            HText(cue.ActorName,832,166,28,HorizonLayout.Gold,370,false,true);return;
+            HText(cue.ActorName,832,166,28,HorizonLayout.Gold,370,false,true);
+            foreach(var gain in cue.Impacts.Where(ResourceRestorationVisuals.ManaGain))
+                if(frames.TryGetValue(gain.CombatantId,out var f))
+                {
+                    int frame=reduced?ResourceRestorationVisuals.StillFrame:Math.Clamp((int)(elapsed*ResourceRestorationVisuals.Fps),0,ResourceRestorationVisuals.Frames-1);
+                    var at=cameraPose*(f.Bounds.GetCenter()+Offset(gain.CombatantId));
+                    var size=Vector2.One*BattleFxReadability.MediumHeight;
+                    DrawTextureRectRegion(Tex("combat-fx/png/"+ResourceRestorationVisuals.Mana+".png"),new Rect2(at-size*.5f,size),ResourceRestorationVisuals.Frame(frame));
+                }
+            DrawImpactReadouts();return;
         }
         if(phase=="action"&&cue!=null)
         {

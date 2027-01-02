@@ -3,6 +3,7 @@ using System.Text.Json;
 
 public partial class Camp : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     sealed class Art { public required Sprite2D Sprite; public required long Key; public required int Sequence; public long LayerOrder; }
     sealed record Piece(Art Art, Vector2 At, Vector2 Size, float Pivot, float Drift, float Relief, bool Flip, ShaderMaterial? Reveal, float Foot, Sprite2D? Glow);
     sealed record Actor(string Id, string Site, Art Art, Vector2 Fixed, int Row, bool Flip, bool Hero, float Size, float Pivot = 114f / 128);
@@ -522,6 +523,9 @@ public partial class Camp : Node2D
         world.Scale=Vector2.One*zoom;
         var cameraFocus=arrivalInputLocked?arrivalFocus:ConversationPlaced?conversationFocus:pos;
         world.Position=new(Mathf.Clamp(extent.X/2-cameraFocus.X*zoom,extent.X*(1-zoom),0),Mathf.Clamp(extent.Y/2-cameraFocus.Y*zoom,extent.Y*(1-zoom),0));
+        if(!arrivalInputLocked&&!ConversationPlaced&&!stageTransition&&!demo)
+            explorationCamera.Apply(world,extent,extent,pos,airDelta,reducedTutorialMotion,ExplorationCameraProfile.Middle);
+        else explorationCamera.Suspend();
         var view=new Vector2(Mathf.Clamp((cameraFocus.X/extent.X-.5f)/.413f,-1,1),Mathf.Clamp((cameraFocus.Y/extent.Y-.5f)/.376f,-1,1))*1.56f;
         forest.Position=extent*new Vector2(-.095f,-.12f)+view*extent*new Vector2(.03332f,.0315f);
         haze.Position=new Vector2(245,192)+view*new Vector2(15,9);
@@ -707,6 +711,7 @@ public partial class Camp : Node2D
         return point;
     }
     public override void _Input(InputEvent e){
+        if(hud!=null&&!traveling&&!arrivalInputLocked&&!stageTransition&&!ConversationActive&&dialog==""&&!notebook.IsOpen&&!quickCampArts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Middle)){GetViewport().SetInputAsHandled();return;}
         if(hud==null || traveling || arrivalInputLocked || stageTransition || e is InputEventKey k0&&(!k0.Pressed||k0.Echo))return;
         if(dialog==""&&quickCampArts.HandleInput(e))return;
         if(dialog==""&&notebook.HandleHotkey(e))return;

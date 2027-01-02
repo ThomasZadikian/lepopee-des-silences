@@ -34,9 +34,9 @@ internal partial class HorizonDialog:Control
         foreach(var name in new[]{"normal","hover","pressed","focus","disabled"})b.AddThemeStyleboxOverride(name,Style(selected?new Color("62462caa"):name=="normal"?HorizonLayout.Glass:new Color("403442cc"),new Color("ac956055"),5));
         b.Pressed+=action;return b;
     }
-    internal void Build(string caption,string title,string sub,Texture2D? face,Font font,string[] tabs,string selected,Action<string> select,Action close)
+    internal void Build(string caption,string title,string sub,Texture2D? face,Font font,string[] tabs,string selected,Action<string> select,Action close,Rect2? initialBounds=null)
     {
-        serif=font;Name="HorizonModal";Size=HorizonLayout.Logical;MouseFilter=MouseFilterEnum.Stop;PanelBounds=HorizonLayout.Modal;
+        serif=font;Name="HorizonModal";Size=HorizonLayout.Logical;MouseFilter=MouseFilterEnum.Stop;PanelBounds=initialBounds??HorizonLayout.Modal;
         var backdrop=new ColorRect{Color=new Color("07091745"),Size=Size,MouseFilter=MouseFilterEnum.Stop};AddChild(backdrop);
         backdrop.GuiInput+=e=>{if(e is InputEventMouseButton{Pressed:true,ButtonIndex:MouseButton.Left}){backdrop.AcceptEvent();close();}};
         var panel=shell=new Panel{Name="CadreVitre",Position=PanelBounds.Position,Size=PanelBounds.Size,MouseFilter=MouseFilterEnum.Stop};panel.AddThemeStyleboxOverride("panel",Style(Surface,Border));AddChild(panel);
@@ -47,7 +47,7 @@ internal partial class HorizonDialog:Control
         var titles=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};identity.AddChild(titles);titles.AddChild(Label(title,38,Gold,font,true));if(sub.Length>0)titles.AddChild(Label(sub,16,Text,wrap:true));
         if(tabs.Length>0){var row=new HBoxContainer();header.AddChild(row);foreach(var tab in tabs){var b=Button(tab,()=>select(tab),selected==tab);row.AddChild(b);Tabs[tab]=b;}}
         float bodyY=baseBodyY=tabs.Length>0?171:132;
-        var sc=scroll=new ScrollContainer{Position=new(18,bodyY),Size=new(pw-36,PanelBounds.Size.Y-bodyY-16),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,MouseFilter=MouseFilterEnum.Stop};panel.AddChild(sc);
+        var sc=scroll=new ScrollContainer{Position=new(18,bodyY),Size=new(pw-36,Math.Max(24,PanelBounds.Size.Y-bodyY-16)),HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,MouseFilter=MouseFilterEnum.Stop};panel.AddChild(sc);
         Body=new VBoxContainer{SizeFlagsHorizontal=SizeFlags.ExpandFill};Body.AddThemeConstantOverride("separation",6);sc.AddChild(Body);
     }
     // Keep the full-height dossier when its contents need it (e.g. six

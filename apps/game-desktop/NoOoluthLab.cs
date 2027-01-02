@@ -5,6 +5,7 @@ using Godot;
 // planes clipped from the approved paint, like the inn.
 internal sealed partial class NoOoluthLab : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     readonly Action<int,Vector2> save;
     readonly Action leave;
     readonly Action<string> interact;
@@ -239,6 +240,7 @@ internal sealed partial class NoOoluthLab : Node2D
     }
     internal bool InputEvent(InputEvent e)
     {
+        if(explorationCamera.Handle(e,ExplorationCameraProfile.Close))return true;
         if(GameControls.Interact(e))
         {
             if(Closest() is {} n){StopPath();interact(n.Key);return true;}
@@ -312,7 +314,7 @@ internal sealed partial class NoOoluthLab : Node2D
             .Lerp(new Color(.45f,.52f,.75f),night*.52f);
         for(int i=0;i<glows.Count;i++)glows[i].Modulate=new Color(1,.48f,.13f,reduced?.13f:.13f+.035f*Mathf.Sin(elapsed*3+i*1.6f));
         particles.QueueRedraw();if(Floor==0)dialLayer.QueueRedraw();
-        if(briefing.Count>0){TickBriefing(dt);return;}
+        if(briefing.Count>0){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;TickBriefing(dt);return;}
         Vector2 before=Foot;
         if(input)
         {
@@ -323,6 +325,8 @@ internal sealed partial class NoOoluthLab : Node2D
         var delta=Foot-before;bool moved=delta.LengthSquared()>.001f;
         if(moved){stride+=delta.Length();row=NoOoluthResidentArt.Facing(delta.Normalized());flip=delta.X<0;save(Floor,Foot);}
         RenderHero(moved);WalkResidents(dt,input&&pending is null);
+        if(input)explorationCamera.Apply(this,GetViewportRect().Size,NoOoluthLabLayout.Extent,Foot,dt,reduced,ExplorationCameraProfile.Close);
+        else if(dt==0){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;}
         if(input&&pending is {} key&&Targets().FirstOrDefault(t=>t.Key==key) is {} target&&TargetNear(target,Foot)){StopPath();interact(key);return;}
         if(input&&path.Count==0&&pending!=null)pending=null;
         // Preserve the short arrival lock, but remember an actual approach

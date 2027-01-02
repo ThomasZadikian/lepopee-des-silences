@@ -8,7 +8,7 @@ internal static class BattleFxReadability
     internal static bool Transient(string phase)=>phase is "impact" or "release" or "travel" or "cast" or "ground";
     // A single projected medium-sized figure defines spell pigment size.
     // The target position and persistent body overlays still use real geometry.
-    internal const float MediumHeight=120f;
+    internal const float MediumHeight=90f;
     internal static float EffectHeight(float targetHeight,float sourceHeight,string phase,string anchor)
         =>Transient(phase)?MediumHeight:targetHeight;
 
@@ -18,14 +18,14 @@ internal static class BattleFxReadability
         // A short hit on a small distant target was sometimes a stain of
         // only a few dozen pixels. Enlarge the active cell without making
         // giant bosses' effects disproportionately huge.
-        var (factor,floor,extra)=phase switch
+        var (floor,extra)=phase switch
         {
-            "impact" or "release"=>(1.28f,132f,60f),
-            "travel"=>(1.22f,100f,48f),
-            "cast"=>(1.18f,96f,42f),
-            _=>(1.12f,100f,30f)
+            "impact" or "release"=>(132f,60f),
+            "travel"=>(100f,48f),
+            "cast"=>(96f,42f),
+            _=>(100f,30f)
         };
-        return Math.Max(authoredWidth,Math.Min(Math.Max(floor,authoredWidth*factor),authoredWidth+extra));
+        return Math.Min(Math.Max(floor*.75f,authoredWidth),authoredWidth+extra*.45f);
     }
 
     // Only the post-contact drawing is prolonged. Arrival and contact frame
@@ -64,8 +64,8 @@ internal static class BattleFxReadability
                 throw new Exception("Le même module transitoire doit avoir une taille commune pour toutes les cibles.");
         if(EffectHeight(65,145,"hold","target")!=65)
             throw new Exception("Les poses persistantes doivent garder leur géométrie.");
-        if(Width(60,"impact","target")<115||Width(97,"impact","target")<132||
-           Width(450,"impact","target")>510||Width(95,"hold","target")!=95||
+        if(Width(60,"impact","target")>90||Width(97,"impact","target")>100||
+           Width(450,"impact","target")>450||Width(95,"hold","target")!=95||
            Width(300,"impact","stage")!=300)
             throw new Exception("Lisibilité : taille des effets incompatibles avec les silhouettes.");
         const float fps=30;const int key=2;

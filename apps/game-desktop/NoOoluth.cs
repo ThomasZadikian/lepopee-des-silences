@@ -5,6 +5,7 @@ using Godot;
 /// occurs when the moving viewport crosses a painted sector.</summary>
 public partial class NoOoluth : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     const float Speed=132,Cell=104,CameraScale=.78f;
     static readonly int[] Rows=[0,1,2,4,3];
     bool reduced=>PlayerPreferences.Current.Reduced;
@@ -470,6 +471,7 @@ public partial class NoOoluth : Node2D
         if(menu.Visible){if(e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.Escape})menu.Hide();return;}
         if(HotelActive&&hotel!.CurrencyBusy){GetViewport().SetInputAsHandled();return;}
         if(notebook.HandleHotkey(e)||notebook.IsOpen||(!LabActive&&arts.HandleInput(e)))return;
+        if(CanExplore&&explorationCamera.Handle(e,regionId=="city"?ExplorationCameraProfile.Middle:ExplorationCameraProfile.Wide)){GetViewport().SetInputAsHandled();return;}
         if(LabActive&&e is InputEventKey{Pressed:true,Echo:false,Keycode:Key.F8}&&climateDebug){CycleClimateDebug();GetViewport().SetInputAsHandled();return;}
         if((LabActive||HotelActive)&&!arts.BlocksMovement&&e is InputEventKey{Pressed:true,Echo:false} mapKey&&mapKey.IsActionPressed(GameControls.Map)&&BaseFree){StopMovement();cartography.HideForCinematic(false);cartography.OpenMap();GetViewport().SetInputAsHandled();return;}
         if(LabActive&&BaseFree&&lab!.InputEvent(e)){GetViewport().SetInputAsHandled();return;}
@@ -607,10 +609,10 @@ public partial class NoOoluth : Node2D
     void Layout(float moved,float dt)
     {
         viewport=GetViewportRect().Size;
-        float desired=OpeningActive?openingZoom:contemplation&&panorama?.Visible!=true&&!reduced?.58f:CameraScale;
+        float desired=OpeningActive?openingZoom:CityActive?CameraScale:contemplation&&panorama?.Visible!=true&&!reduced?.58f:explorationCamera.TargetScale(viewport,regionId=="city"?ExplorationCameraProfile.Middle:ExplorationCameraProfile.Wide);
         float ease=reduced||dt<=0?1:1-Mathf.Exp(-4.4f*dt);
         zoom=Mathf.Lerp(zoom,desired,ease);
-        Vector2 span=viewport/zoom,half=span*.5f;
+        Vector2 span=viewport/zoom;
         // Keep the walker in the lower third as the canopy crosses the upper frame.
         float lift=0;
         if(colossus is {} visitor&&!reduced)
@@ -620,8 +622,7 @@ public partial class NoOoluth : Node2D
             lift=rise*Mathf.Clamp(separation-.32f,.11f,.30f);
         }
         focus=focus.Lerp(OpeningActive?openingFocus:CityActive?cityFocus:pose.Foot-Vector2.Down*(span.Y*lift)+StationView(span),ease);
-        Vector2 center=new(span.X>=terrain.Extent.X?terrain.Extent.X*.5f:Mathf.Clamp(focus.X,half.X,terrain.Extent.X-half.X),
-            span.Y>=terrain.Extent.Y?terrain.Extent.Y*.5f:Mathf.Clamp(focus.Y,half.Y,terrain.Extent.Y-half.Y));
+        Vector2 center=ExplorationCamera.CenterFor(viewport,terrain.Extent,focus,zoom);
         world.Scale=Vector2.One*zoom;world.Position=viewport*.5f-center*zoom;
         UpdateNightFilter();
         ExplorationCharsets.Place(hero,pose.Foot,Cell,row,ExplorationCharsets.Frame(stride,moved>.01f),flip);

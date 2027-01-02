@@ -4,6 +4,7 @@ using Godot;
 // collision/weather exposure. No independently simulated time or combat here.
 internal sealed partial class NoOoluthHotel : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     readonly Action<int,Vector2> save;
     readonly Action leave;
     readonly Action<int> dialogue;
@@ -161,8 +162,8 @@ internal sealed partial class NoOoluthHotel : Node2D
             .Lerp(new Color(.93f,.42f,.31f,.20f),dusk*.55f)
             .Lerp(new Color(.20f,.34f,.65f,.06f),night);
         foreach(var light in windowLight)light.Modulate=currentWindowSpill;
-        if(Sleeping){AdvanceSleep(dt);RefreshWindowLighting();return;}
-        AdvanceCurrency(dt);
+        if(Sleeping){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;AdvanceSleep(dt);RefreshWindowLighting();return;}
+        AdvanceCurrency(dt);if(CurrencyBusy){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;}
         if(input&&!CurrencyBusy&&cast.Count==0)
             foreach(var n in Residents)
                 if(residentSprites.TryGetValue(n.Id,out var sprite))
@@ -176,6 +177,8 @@ internal sealed partial class NoOoluthHotel : Node2D
         if(input&&!hold){if(d!=Vector2.Zero){path.Clear();pendingResident=null;pendingLoot=null;Foot=ExplorationMovement.Move(Foot,d,145*dt,grid.Can);}else Foot=ExplorationMovement.Follow(Foot,path,145*dt,grid.Can,out _);}
         var moved=Foot-before;if(moved.LengthSquared()>.001f){stride+=moved.Length();row=new[]{0,1,2,4,3}[Mathf.RoundToInt(Mathf.Atan2(Mathf.Abs(moved.X),moved.Y)*4/Mathf.Pi)];flip=moved.X<0;save(Floor,Foot);}
         RenderHero(moved.LengthSquared()>.001f);SetVeil(showingVeil);
+        if(input)explorationCamera.Apply(this,GetViewportRect().Size,NoOoluthHotelLayout.Extent,Foot,dt,reduced,ExplorationCameraProfile.Close);
+        else if(dt==0){explorationCamera.Suspend();Scale=Vector2.One;Position=Vector2.Zero;}
         if(input&&pendingLoot is {} loot&&LootNear(loot)){CollectLoot(loot);return;}
         if(input&&pendingResident is {} target&&ResidentContact(target,Foot)){path.Clear();pendingResident=null;dialogue(target.Id);return;}
         if(input&&!hold&&moved.LengthSquared()>.001f){if(NearExit){leave();return;}if(NearStair)ChangeFloor();}
@@ -272,6 +275,7 @@ internal sealed partial class NoOoluthHotel : Node2D
     internal void CaptureClimatePhase(NoOoluthWeather.Climate climate){elapsed=climate==NoOoluthWeather.Climate.Storm?2.99f:.2f;Tick(0,climate,false);}
     internal bool InputEvent(InputEvent e)
     {
+        if(explorationCamera.Handle(e,ExplorationCameraProfile.Close))return true;
         if(CurrencyBusy||Sleeping)return true;
         if(GameControls.Interact(e))
         {

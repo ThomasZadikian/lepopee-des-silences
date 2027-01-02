@@ -402,17 +402,7 @@ public partial class SideBattle
             var amount=e.SignedPerTickAmount??(e.Kind=="DamageOverTime"?-e.PerTickAmount:e.PerTickAmount);
             lines.Add($"{amount:+0;-0;0} PV par application.");
             if(e.TickIntervalTurns is int cadence)lines.Add(cadence==1?"Cadence : chaque tour.":$"Cadence : tous les {cadence} tours.");
-            if(e.NextTickInTurns is int next)lines.Add($"Prochain déclenchement dans {next} tour{(next>1?"s":"")}.");
-            if(e.Key==CampaignStatusCatalog.BurningKey)
-                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Burning.Magnitude} % des PV maximum par application.");
-            if(e.Key==CampaignStatusCatalog.BleedingKey)
-                lines.Add($"Chaque cumul : {CampaignStatusCatalog.BleedingPercent} % des PV maximum par application.");
-            if(e.Key==CampaignStatusCatalog.RecoveryKey)
-                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Recovery.Magnitude} % des PV maximum rendus par application.");
-            if(e.Key==CampaignStatusCatalog.PoisonKey)
-                lines.Add($"Chaque cumul : {CampaignStatusCatalog.Poison.Magnitude} % des PV maximum par application.");
-            if(e.Key==CampaignStatusCatalog.CurseKey)
-                lines.Add($"Chaque cumul : {CampaignStatusCatalog.CursePercent} % des PV maximum par application.");
+
         }
         foreach(var m in e.Modifiers??[])
             lines.Add($"{m.Label} : {m.Value:+0.##;-0.##;0}{(m.Unit=="Percent"?" %":m.Unit=="PercentagePoints"?" pts de %":"")}.");

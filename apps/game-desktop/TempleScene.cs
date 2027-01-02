@@ -3,6 +3,7 @@ using System.Text.Json;
 
 public partial class TempleScene : Node2D
 {
+    readonly ExplorationCamera explorationCamera=new();
     enum Target { None, Inscription, Prayer, Blessing, Door, Pause, DiscoveryLesson, DiscoveryResolvedLesson, CampReturn, Hearth, CompanionsLesson, Pencil, BlueStone }
     static readonly int[] Rows = [0, 1, 2, 4, 3];
     static readonly string[] HeroKeys = ["porteur", "mina", "thomas", "mane"];
@@ -480,6 +481,7 @@ public partial class TempleScene : Node2D
 
     public override void _UnhandledInput(InputEvent e)
     {
+        if(!TempleArrivalActive&&!_arrived&&!_notebook.IsOpen&&_panel==Target.None&&!_prayerAnimating&&!DiscoveryLessonPending&&!_hearthTransition&&!_hearthPlaced&&!quickTempleArts.BlocksMovement&&explorationCamera.Handle(e,ExplorationCameraProfile.Close)){GetViewport().SetInputAsHandled();return;}
         if(_arrived||TempleArrivalActive||_preview!=null||_priestessPreview||_prayerAnimating||DiscoveryLessonPending||_hearthTransition)return;
         if (_panel == Target.None && quickTempleArts.HandleInput(e)) return;
         if (_panel == Target.None && _notebook.HandleHotkey(e)) return;
@@ -582,6 +584,9 @@ public partial class TempleScene : Node2D
         _world.Position = margin + new Vector2(
             Mathf.Clamp(_extent.X * .5f - TempleCameraFocus.X * _zoom, _extent.X * (1 - _zoom), 0),
             Mathf.Clamp(_extent.Y * .5f - TempleCameraFocus.Y * _zoom, _extent.Y * (1 - _zoom), 0)) * fit;
+        if(!TempleArrivalActive&&!_hearthPlaced&&!_hearthTransition&&_preview==null&&!_priestessPreview&&!_prayerAnimating)
+            explorationCamera.Apply(_world,_viewportSize,_extent,_player,_airDelta,_reduced,ExplorationCameraProfile.Close);
+        else explorationCamera.Suspend();
         var blend = Mathf.Clamp((_zoom - 1) / (FollowScale - 1), 0, 1);
         _scenery.Update(_player,_airDelta,blend,_flip,ShrineRadiance,
             _hearthPlaced?_hearthMarks.Select(p=>new MapAtmosphere.Body(p,27,0)).ToArray():null,TempleArrivalActive?TempleCameraFocus:null);
