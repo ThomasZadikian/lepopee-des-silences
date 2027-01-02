@@ -93,6 +93,9 @@ public partial class SideBattle
         await DrawPage("analysis");
         if(!HasAtlas || !view.Enemies.All(e=>e.CanInspect))
             throw new Exception("Analyse n’ouvre pas la fiche révélée.");
+        if(view.Enemies.Any(u=>VisibleStatuses(u.Combatant).Any(e=>e.Key==ThomasTalents.Analyzed))||
+           statusHits.Any(h=>h.Key==ThomasTalents.Analyzed))
+            throw new Exception("Le marqueur de connaissance Analysé ne doit pas être présenté comme un état.");
         CommandKey(Key.Enter);
         await DrawPage("analysis");
         if(horizonTab!="Talents"||horizonDialog?.Tabs.ContainsKey("Statistiques")!=true)throw new Exception("Navigation entre les talents impossible.");
@@ -558,38 +561,81 @@ public partial class SideBattle
            grouped[0].Lines.Count(l=>l.Text=="-21 PV")!=2||
            !Readout(many).Contains("3 garde")||!Readout(many).Contains("9 absorbés"))
             throw new Exception("Le retour ne doit ni répéter les libellés, ni perdre les vrais dégâts, soins et garde.");
+        var analyzed=new TacticalAppliedEffectDto(ThomasTalents.Analyzed,"Analysé","StatModifier");
+        var knowledge=tick with{Impacts=[landed with{AppliedEffects=[analyzed],ManaRestored=5}]};
+        if(!FeedbackTargets(knowledge).Single().Lines.Any(l=>l.Text=="Analysé")||
+            FloatingFeedbackTargets(knowledge).Single().Lines.Select(l=>l.Text).Contains("Analysé")||
+            !FloatingFeedbackTargets(knowledge).Single().Lines.Any(l=>l.Text=="+5 PM")||
+            BattleMotionTiming.ReadoutRows(knowledge.Impacts.Single())!=2)
+            throw new Exception("Analysé doit rester dans le retour faisant foi/journal, sans texte flottant ; PM réels préservés.");
         var savedCamera=cameraPose;
         try
         {
+            // Different target sequences start together. Within a sequence every
+            // actual amount and each unique effect get their own readable slot.
+            LayoutImpactReadouts(mixed);
+            float hold=BattleMotionTiming.Present(mixed,0,false).ImpactHold;
+            float slot=hold/readouts.Max(g=>g.Lines.Length);
+            var expected=FloatingFeedbackTargets(mixed).Single(g=>g.Id==enemy.Id).Lines;
+            for(int i=0;i<expected.Length;i++)
+            {
+                var current=PositionImpactReadouts((i+.35f)*slot,hold,false);
+                var actual=current.Single(r=>r.Target==enemy.Id);
+                if(actual.Index!=i||actual.Line!=expected[i]||actual.Text!=expected[i].FloatingText||actual.Alpha<.98f||
+                    current.Count(r=>r.Target==enemy.Id)!=1||
+                    i==0&&current.Length!=2)
+                    throw new Exception("Chaque cible doit lire ses résultats dans l'ordre, un à un et en parallèle des autres.");
+            }
+            if(!expected.Take(3).Select(l=>l.FloatingText).SequenceEqual(["Faible","✦ Coup critique","21"])||
+                heal.VitalityDelta!=-21||ImpactLines(heal,false).Single().FloatingText!="+21"||
+                ImpactLines(guarded,false).Single().FloatingText!="21 absorbés"||
+                ImpactLines(knowledge.Impacts.Single(),false).Single(l=>l.Text.Contains("PM")).FloatingText!="+5 PM"||
+                PositionImpactReadouts(hold+.01f,hold,false).Length!=0||
+                ReadoutOpacity(0)!=0||ReadoutOpacity(.35f)<.98f||ReadoutOpacity(1)!=0||
+                ReadoutOffset(0,false,0,false).X>=0||ReadoutOffset(1,false,0,false).X<=0||
+                ReadoutOffset(0,true,0,false).X<=0||
+                ReadoutOffset(0,false,0,false).DistanceTo(ReadoutOffset(0,false,1,false)) is <60 or >80||
+                ReadoutOffset(0,false,0,true)!=ReadoutOffset(0,false,1,true))
+                throw new Exception("Arc, alternance, fondu et mouvement réduit des impacts incorrects.");
+            // Even five concurrent targets (including absent recipients) remain
+            // readable in screen coordinates at all supported camera zooms.
             var layout=tick with{Impacts=[..grouped.Select(g=>new TacticalImpactDto(g.Id,21,false)),
                 ..Enumerable.Range(0,3).Select(_=>new TacticalImpactDto(Guid.NewGuid(),0,false,AppliedEffects:[effect]))]};
-            if(FeedbackPageCount(layout)!=2)throw new Exception("Pagination des impacts multiples invalide.");
             LayoutImpactReadouts(layout);
+            float duration=BattleMotionTiming.Present(layout,0,false).ImpactHold;
             foreach(var zoom in new[]{1f,1.075f,1.125f})
             {
                 cameraPose=new Transform2D(new(zoom,0),new(0,zoom),Canvas*.5f*(1-zoom));
-                impactPage=-1;
-                PositionImpactReadouts(0,4);
-                var page=readouts.Take(4).ToArray();
-                if(!impactFooter||page.Any(g=>!new Rect2(0,260,Canvas.X,Canvas.Y-260).Encloses(g.Box))||
-                    page.SelectMany((g,i)=>page.Skip(i+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
-                    throw new Exception("Les retours de combat ne doivent pas se superposer ni sortir de l'écran.");
-                PositionImpactReadouts(4,1);
-                if(!new Rect2(0,260,Canvas.X,Canvas.Y-260).Encloses(readouts[4].Box))
-                    throw new Exception("La deuxième page doit rester lisible.");
+                var simultaneous=PositionImpactReadouts(duration*.35f,duration,false);
+                if(simultaneous.Length!=5||simultaneous.Count(r=>r.Detached)!=3||
+                    simultaneous.Any(g=>!new Rect2(Vector2.Zero,Canvas).Encloses(g.Box))||
+                    simultaneous.SelectMany((g,i)=>simultaneous.Skip(i+1).Select(other=>g.Box.Intersects(other.Box))).Any(x=>x))
+                    throw new Exception("Les impacts simultanés ne doivent pas se superposer ni sortir de l'écran.");
             }
+            // A K.O. may remove the current sprite frame, never its final
+            // damage/K.O. text: retain its last world anchor, without a card.
+            var lethal=tick with{Impacts=[landed with{Defeated=true}]};
+            LayoutImpactReadouts(lethal);
+            var frame=frames[enemy.Id];frames.Remove(enemy.Id);
+            try
+            {
+                float lethalHold=BattleMotionTiming.Present(lethal,0,false).ImpactHold;
+                var first=PositionImpactReadouts(lethalHold*.20f,lethalHold,false).Single();
+                var last=PositionImpactReadouts(lethalHold*.70f,lethalHold,false).Single();
+                if(first.Detached||last.Detached||first.Text!="21"||first.Line.Text!="-21 PV"||last.Text!="K.O."||
+                    first.Origin!=last.Origin)
+                    throw new Exception("Le dernier impact et le K.O. doivent survivre à la disparition du sprite.");
+            }
+            finally{frames[enemy.Id]=frame;}
         }
-        finally{cameraPose=savedCamera;readouts.Clear();impactPage=-1;}
+        finally{cameraPose=savedCamera;readouts.Clear();}
         int journalBefore=journal.Count,queueBefore=queue.Count;
         if(queueBefore!=0)throw new Exception("Le test silencieux exige une frontière de tour.");
         Enqueue([snapshot with{Impacts=[new TacticalImpactDto(enemy.Id,0,false,NonVitalityEffectsAfter:enemy.StatusEffects.Where(s=>s.Kind is not ("DamageOverTime" or "HealOverTime")).ToArray())]}]);
         ReplayQuietSnapshots();
         if(queue.Count!=0||journal.Count!=journalBefore||phase!=original)
             throw new Exception("Un snapshot d'état ne doit déclencher ni bandeau ni journal.");
-        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : messages utiles, dégâts réels, états silencieux, pages bornées et caméra.");
-        if(ShowFloatingTargetPreview(new(enemy.Id,"Damage",21))||
-           !ShowFloatingTargetPreview(new(enemy.Id,"Heal",21)))
-            throw new Exception("La prévision de dégâts au-dessus de la cible doit rester masquée.");
+        GD.Print("BATTLE_FEEDBACK_NORMALIZED_OK : texte seul, dégâts réels, files parallèles par cible, mouvement réduit, fondu, caméra et K.O.");
         GD.Print("ENEMY_GAUGES_OK : portraits, ciblage offensif uniquement, PV, PM, garde, secret ; chiffres d’impact rétablis, prévision flottante de dégâts masquée.");
     }
 
@@ -989,10 +1035,25 @@ public partial class SideBattle
             if (panel != "" || Active.Rank != origin) throw new Exception("Annulation incorrecte.");
             Press("Se déplacer");
             var movingHero = Active.Combatant.Id;
-            if (rankCursor != origin || rankConfirm!=null) throw new Exception("Le sélecteur conserve la destination annulée ou un bouton Confirmer.");
-            ClickCombatPoint(RankTab(1).GetCenter());Drain();
+            if (rankCursor != origin || buttons.Any(b=>b.Text.StartsWith("Confirmer")||RankOrder.Any(r=>b.Text==Rank(r))))
+                throw new Exception("Le sélecteur conserve la destination annulée ou un bouton de rang.");
+            var enemyLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>!l.Ally&&l.Rank==1);
+            ClickCombatPoint(cameraPose*enemyLane.Center[1]);
+            if(panel!="move"||Active.Rank!=origin)throw new Exception("Un rang ennemi ne doit pas déclencher le déplacement.");
+            var middleMovementLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>l.Ally&&l.Rank==1);
+            ClickCombatPoint(cameraPose*middleMovementLane.Center[1]);Drain();
             if (view.Allies.Single(u => u.Combatant.Id == movingHero).Rank != "middle" || panel == "move")
                 throw new Exception("La destination confirmée ne correspond pas au déplacement.");
+            Reset(BattleCharsetReference.Talents);Drain();
+            Press("Se déplacer");
+            var keyboardHero=Active!.Combatant.Id;
+            var keyboardRank=Active.LegalMoveRanks!.First();
+            RankKey(Array.IndexOf(RankOrder,keyboardRank)<Array.IndexOf(RankOrder,rankCursor)?Key.Left:Key.Right);
+            var expectedKeyboardRank=rankCursor;
+            if(!CanMoveTo(expectedKeyboardRank))throw new Exception("Destination clavier inaccessible.");
+            RankKey(Key.Enter);Drain();
+            if(view.Allies.Single(u=>u.Combatant.Id==keyboardHero).Rank!=expectedKeyboardRank)
+                throw new Exception("Entrée ne déclenche pas le déplacement sélectionné.");
             GD.Print("RANK_SELECTOR_OK");
             Reset(BattleCharsetReference.Key);Drain();
             VerifyTeamMotion();
@@ -1131,8 +1192,8 @@ public partial class SideBattle
         Press("Perce-nuit");
         if(selection?.Targets.SequenceEqual([wolfId])!=true)throw new Exception("Le loup doit être ciblable.");
         var damagePreview=selection?.Previews?.FirstOrDefault(p=>p.TargetId==wolfId);
-        if(damagePreview is null||ShowFloatingTargetPreview(damagePreview))
-            throw new Exception("La prévision de dégâts de Perce-nuit doit rester masquée au-dessus du loup.");
+        if(damagePreview is null)
+            throw new Exception("La prévision de dégâts de Perce-nuit doit rester disponible pour la fiche du sort.");
         // The visual tag is a second way to point at the same live target.
         if(UnitAt(labels[wolfId].GetCenter())!=wolfId)throw new Exception("La plaque du loup doit être ciblable.");
         cameraPose=BattleCamera.Waiting(Canvas,3,false);
@@ -1236,17 +1297,21 @@ public partial class SideBattle
         if(TutorialAction!="move"||panel!=""||view.RoundNumber!=4||TutorialFocusButton()?.Text!="Se déplacer")
             throw new Exception("Après l’analyse, le quatrième tour doit présenter le changement de rang.");
         Press("Se déplacer");
-        if(TutorialFocusButton()?.Text!="Arrière")throw new Exception("Rang arrière non indiqué.");
+        if(TutorialFocusButton()!=null||!CanMoveTo("back")||CanMoveTo("middle")||buttons.Any(b=>b.Text.StartsWith("Confirmer")))
+            throw new Exception("Seul le rang arrière doit être proposé directement dans l’arène.");
         RankInput(new InputEventKey {Pressed=true,Keycode=Key.Left});
         if(rankCursor!="back")throw new Exception("Le tutoriel doit sauter le rang interdit.");
-        if(TutorialFocusButton()!=rankConfirm||buttons.Any(b=>b.Text=="Milieu"&&!b.Disabled))
-            throw new Exception("Seul le rang arrière doit être proposé pendant cet exercice.");
+        var middleLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).Single(l=>l.Ally&&l.Rank==1);
+        ClickCombatPoint(cameraPose*middleLane.Center[1]);
+        if(panel!="move"||Active?.Combatant.Id!=heroId||Active.Rank=="back")
+            throw new Exception("Un clic sur le rang interdit a déplacé le Porteur.");
         try { session.Send(new("move",heroId,Rank:"middle")).GetAwaiter().GetResult(); throw new Exception("Le rang imposé est contournable."); }
         catch(ConflictException) { }
-        var moves=session.Send(new("move",heroId,Rank:"back")).GetAwaiter().GetResult().Events;
-        if(!moves.Where(e=>e.Kind=="Move").Select(e=>(e.ActorId,e.Rank)).SequenceEqual([(heroId,"back"),(wolfId,"back")]))
-            throw new Exception("Le moteur doit produire les deux changements de rang dans l’ordre.");
-        Enqueue(moves);panel="";selection=null;Next();Drain();
+        var backLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).Single(l=>l.Ally&&l.Rank==2);
+        int journalBeforeMove=journal.Count;
+        ClickCombatPoint(cameraPose*backLane.Center[1]);Drain();
+        if(journal.Skip(journalBeforeMove).Count(line=>line.Contains("Déplacement · Arrière"))!=2)
+            throw new Exception("Le clic doit produire les deux changements de rang dans l’ordre.");
         if(Ended||view.RoundNumber!=5||Active?.Combatant.Id!=heroId||view.Allies.Single().Rank!="back"||view.Enemies.Single().Rank!="back")
             throw new Exception("Au cinquième tour, les deux combattants doivent être à l’arrière.");
         var attack=buttons.Single(b=>b.Text=="Attaque");

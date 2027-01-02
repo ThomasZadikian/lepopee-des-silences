@@ -67,6 +67,11 @@ public partial class SideBattle
                 foreach(var h in hits)if(h.Bounds.Position.X<0||h.Bounds.End.X>Canvas.X||h.Bounds.Position.Y<0||h.Bounds.End.Y>Canvas.Y)throw new Exception("Puces hors écran.");
             }
             GD.Print("HORIZON_STATUS_GRID_OK");
+            Browse("move");await Draw("01b-rangs-directs");
+            var legalLane=HorizonLanes(HorizonLayout.SoloBoss(seats)).First(l=>l.Ally&&CanMoveTo(RankOrder[2-l.Rank]));
+            if(RankAt(cameraPose*legalLane.Center[1])!=RankOrder[2-legalLane.Rank]||
+                buttons.Any(b=>b.Text.StartsWith("Confirmer")))throw new Exception("Le rang doit être sélectionnable sur sa ligne, sans confirmation.");
+            Browse("");
             Browse("skills");if(buttons.Any(b=>b.Text.Contains(" PM")))throw new Exception("Coût redondant dans la liste des talents.");await Draw("02-talents");Browse("items");await Draw("03-objets");Browse("");
             int mana=hero.Mana;int round=view.RoundNumber;
             Attack();await Draw("03b-attaque-compacte");

@@ -42,14 +42,29 @@ internal sealed partial class NativePrologueInventory
     // pieces and existing equipped quest rewards are never displaced.
     internal bool GrantPrologueKit()
     {
-        if(PrologueEquipmentGranted)return false;
-        foreach(var hero in Expedition)
-        foreach(var item in NoOoluthEquipment.PrologueKit())
+        bool changed=false;
+        if(!PrologueEquipmentGranted)
         {
-            bool empty=EquippedForest(hero,item.Slot)==null&&(item.Slot!=ForestSlot.Ring||FernRingOwner!=hero);
-            forestGear.Add(new(Guid.NewGuid(),item.Key,empty?hero:null));
+            foreach(var hero in Expedition)
+            foreach(var item in NoOoluthEquipment.PrologueKit())
+                GrantProloguePiece(hero,item);
+            changed=true;
         }
-        UpdateRingCaps();return true;
+        // Legacy kits have their clothes but no weapon. Existing weapons stay
+        // equipped and a starter weapon left in the bag still counts as owned.
+        foreach(var hero in Expedition)
+            if(NoOoluthEquipment.PrologueWeapon(hero) is {} weapon&&forestGear.All(g=>g.DefinitionKey!=weapon.Key))
+            {
+                GrantProloguePiece(hero,weapon);
+                changed=true;
+            }
+        if(changed)UpdateRingCaps();
+        return changed;
+    }
+    void GrantProloguePiece(string hero,ForestEquipmentDefinition item)
+    {
+        bool empty=EquippedForest(hero,item.Slot)==null&&(item.Slot!=ForestSlot.Ring||FernRingOwner!=hero);
+        forestGear.Add(new(Guid.NewGuid(),item.Key,empty?hero:null));
     }
     // Called at the narrative freedom milestone, and idempotent on reload.
     // Later reunion grants only the still-missing hero's starter kit.
@@ -109,10 +124,15 @@ internal sealed partial class NativePrologueInventory
         if(gear.Any(g=>g==null||g.Id==Guid.Empty||NoOoluthEquipment.Find(g.DefinitionKey)==null||
            (g.EquippedBy!=null&&(!IsPartyKey(g.EquippedBy)||!NoOoluthEquipment.Find(g.DefinitionKey)!.Fits(g.EquippedBy)))))return false;
         if(!s.ArtsIntroduced&&(granted.Length!=0||gear.Any(g=>!NoOoluthEquipment.Find(g.DefinitionKey)!.PrologueStarter)))return false;
-        var home=gear.Where(g=>NoOoluthEquipment.Find(g.DefinitionKey)!.PrologueStarter).GroupBy(g=>g.DefinitionKey)
+        var home=gear.Where(g=>NoOoluthEquipment.Find(g.DefinitionKey) is {PrologueStarter:true,Owner:null}).GroupBy(g=>g.DefinitionKey)
             .ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.Ordinal);
+        var weapons=gear.Where(g=>NoOoluthEquipment.Find(g.DefinitionKey) is {PrologueStarter:true,Slot:ForestSlot.MainWeapon})
+            .GroupBy(g=>g.DefinitionKey).ToDictionary(g=>g.Key,g=>g.Count(),StringComparer.Ordinal);
         if(home.Count!=0&&(home.Count!=NoOoluthEquipment.PrologueKit().Count()||
             NoOoluthEquipment.PrologueKit().Any(d=>home.GetValueOrDefault(d.Key)!=Expedition.Length)))return false;
+        // An older full kit has no weapons; current snapshots have exactly one per hero.
+        if(weapons.Count!=0&&(home.Count==0||weapons.Count!=Expedition.Length||Expedition.Any(hero=>
+            NoOoluthEquipment.PrologueWeapon(hero) is not {} weapon||weapons.GetValueOrDefault(weapon.Key)!=1)))return false;
         if(gear.Select(g=>g.Id).Distinct().Count()!=gear.Length||gear.Any(g=>(s.Pickups??[]).Any(p=>p?.ItemId==g.Id)))return false;
         if(gear.Where(g=>g.EquippedBy!=null).GroupBy(g=>(g.EquippedBy,NoOoluthEquipment.Find(g.DefinitionKey)!.Slot)).Any(g=>g.Count()>1))return false;
         if(s.FernRingOwner!=null&&gear.Any(g=>g.EquippedBy==s.FernRingOwner&&NoOoluthEquipment.Find(g.DefinitionKey)!.Slot==ForestSlot.Ring))return false;

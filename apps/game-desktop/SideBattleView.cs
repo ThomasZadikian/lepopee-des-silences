@@ -394,8 +394,6 @@ public partial class SideBattle
         }
         return c;
     }
-    private static bool ShowFloatingTargetPreview(TacticalTargetPreviewDto preview) => preview.Kind!="Damage";
-
     private void Figures()
     {
         bool showHalo=phase=="ready"&&!busy&&panel is ("" or "target");
@@ -502,13 +500,7 @@ public partial class SideBattle
                     LabelAt((index+1).ToString(),badge.X-12,badge.Y+5,14,ink,24,true);
                 }
             }
-            if(target&&hovered==s.Id&&selection?.Previews?.FirstOrDefault(p=>p.TargetId==s.Id) is {} preview&&ShowFloatingTargetPreview(preview))
-            {
-                string text=PreviewText(preview);
-                var at=TargetPreviewBounds(s.Id);
-                DrawRect(at,new Color("14101fe0"));DrawRect(at,new Color(color,.7f),false,1,true);
-                LabelAt(text,at.Position.X+5,at.End.Y-6,15,color,170,true);
-            }
+
 
         }
     }
@@ -542,7 +534,6 @@ public partial class SideBattle
         DrawStatusRow(c,x,y+29,width);
     }
     private readonly Dictionary<Guid, Rect2> labels = [];
-    private readonly Dictionary<Guid, Rect2> targetPreviewBounds = [];
     private List<Rect2> LabelObstacles()
     {
         var blocked=frames.Values.Select(f=>f.Bounds).ToList();
@@ -584,28 +575,16 @@ public partial class SideBattle
         }
         return best;
     }
-    private Rect2 TargetPreviewBounds(Guid id)
-    {
-        if(targetPreviewBounds.TryGetValue(id,out var cached))return cached;
-        var anchor=labels.GetValueOrDefault(id,frames[id].Bounds);
-        var size=new Vector2(180,25);
-        var blocked=LabelObstacles();
-        blocked.AddRange(labels.Values);
-        // Keep the damage preview above the whole name/HP/mana/status group,
-        // not between the label and the sprite. Allies have no floating label.
-        var goal=new Vector2(anchor.GetCenter().X-size.X/2,anchor.Position.Y-size.Y-6);
-        return targetPreviewBounds[id]=FindLabelPlacement(goal,size,blocked);
-    }
     private void LayoutLabels()
     {
-        labels.Clear();targetPreviewBounds.Clear();
+        labels.Clear();
         var blocked=LabelObstacles();
         foreach(var enemy in roster.Where(u=>u.Combatant.Side!="Player").OrderBy(u=>frames[u.Combatant.Id].Bounds.Position.Y))
         {
             var c=enemy.Combatant;
             if(c.CurrentVitality==0)continue;
             var frame=frames[c.Id];
-            float height=c.StatusEffects.Count>0?65:48;
+            float height=VisibleStatuses(c).Length>0?65:48;
             var goal=new Vector2(frame.Bounds.GetCenter().X-92,frame.Bounds.Position.Y-height-12);
             var box=FindLabelPlacement(goal,new(184,height),blocked);
             blocked.Add(box);labels[c.Id]=box;

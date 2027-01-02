@@ -166,12 +166,7 @@ public partial class SideBattle
                 else line=next;
             }
             if(lineY<=y+370)LabelAt(line,x,lineY,17,ink,ItemDock.Size.X-28);
-            string target=item.First.TargetingType switch
-            {
-                "SingleEnemy"=>"Un ennemi","SingleAlly"=>"Un allié","Self"=>"Soi-même",
-                "AllAllies"=>"Tout le groupe","AllEnemies"=>"Tous les ennemis",_=>"Choisir une cible"
-            };
-            LabelAt(item.Reason??$"{target}  ·  Réserve ×{item.Quantity}",x,y+390,16,item.Reason==null?muted:red,ItemDock.Size.X-28);
+
         }
         LabelAt($"{page+1}/{Math.Max(1,(battleItemGroups.Length+ItemsPerPage-1)/ItemsPerPage)}",
             x+112,ItemDock.End.Y-26,15,muted,48,true);

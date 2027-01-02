@@ -71,7 +71,7 @@ public partial class SideBattle
         if(StatusOpen&&StatusOwner is {} owner)
         {
             var seat=seats.FirstOrDefault(x=>x.Id==owner.Id);var face=seat==null?null:Tex(PortraitPath(seat,false));
-            var dialog=new HorizonDialog();dialog.Build("ÉTATS EN COURS",owner.DisplayName,$"{owner.StatusEffects.Count} états actifs",face,serif,[],"",_=>{},CloseHorizonModal);
+            var dialog=new HorizonDialog();dialog.Build("ÉTATS EN COURS",owner.DisplayName,$"{VisibleStatuses(owner).Length} états actifs",face,serif,[],"",_=>{},CloseHorizonModal);
             Control? selected=null;foreach(var e in HorizonOrdered(owner)){var row=dialog.Talent(e.DisplayName,HorizonBeneficial(e)?"BONUS":"ALTÉRATION",$"×{Math.Max(1,e.Stacks)} · {StatusDuration(e)}",string.Join("\n",StatusDescription(e)),HorizonStatusIcon(e),e.Key==statusKey);if(e.Key==statusKey)selected=row;}
             horizonDialog=dialog;HorizonLayer().AddChild(dialog);dialog.FitToContent();if(selected!=null)dialog.Reveal(selected);return true;
         }
@@ -109,7 +109,7 @@ public partial class SideBattle
                 dialog.Line($"Charge  {c.Charge:0.##}     ·     Rang  {Rank(unit.Rank)}");WriteAffinities(dialog,c);
                 if(c.EnemyTalents is {} tree){dialog.Field("Progression",tree.BranchName is {} branch?$"{branch} · {tree.BranchRank}/{tree.BranchSize} talents":"Talent inné");dialog.Line($"Bonus de talents : +{unit.TalentStatBonusPercent} % · Bonus de rareté : +{c.RarityStatBonusPercent} %");}
                 if(!player&&CampaignEnemyCatalog.Find(c.SourceDefinitionKey) is {} reward)dialog.Field("Récompense",$"{reward.BaseExperience} XP de base",HorizonLayout.Muted);
-                if(c.StatusEffects.Count>0){dialog.Section("États actifs");foreach(var e in HorizonOrdered(c))dialog.Line(StatusCaption(e),StatusInk(e));}
+                if(VisibleStatuses(c).Length>0){dialog.Section("États actifs");foreach(var e in HorizonOrdered(c))dialog.Line(StatusCaption(e),StatusInk(e));}
             }
             if(guided)guideButton=dialog.Guide(GuideTitle,GuideExplanation,profileLesson<DossierLessonCount?"Suivant   →":"Terminer   →",NextProfileLesson);
             if(!player&&!guided)

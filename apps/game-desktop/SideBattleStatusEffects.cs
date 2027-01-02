@@ -11,8 +11,10 @@ internal static class BattleStatusPaint
     // The ordering is deterministic across all stages, targets, replays and saved runs.
     internal const float RotationSeconds=2f;
     internal const string BurningModule="status-burning", GalvanizedModule="status-galvanized";
+    // Analyse is knowledge, not a gameplay status presented to the player.
+    internal static bool IsVisible(CombatantStatusEffectDto effect) => !string.Equals(effect.Key,ThomasTalents.Analyzed,StringComparison.OrdinalIgnoreCase);
     internal static Mark[] Resolve(IEnumerable<CombatantStatusEffectDto> effects,bool alive)
-        =>alive?effects.GroupBy(e=>e.Key,StringComparer.Ordinal)
+        =>alive?effects.Where(IsVisible).GroupBy(e=>e.Key,StringComparer.Ordinal)
             .Select(g=>(Key:g.Key,Mark:Classify(g.First())))
             .Where(x=>x.Mark.HasValue).OrderBy(x=>x.Mark).ThenBy(x=>x.Key,StringComparer.Ordinal)
             .Select(x=>x.Mark!.Value).ToArray():[];
@@ -156,6 +158,8 @@ internal static class BattleStatusPaint
     internal static void Verify()
     {
         CombatantStatusEffectDto Effect(string key,string kind="StatModifier")=>new(key,key,kind,"None",1,1,false,0,1,false);
+        var analyzed=Effect(ThomasTalents.Analyzed);
+        if(IsVisible(analyzed)||Resolve([analyzed],true).Length!=0)throw new Exception("Analysé est une connaissance, non un état ni une animation.");
         var all=new[]{Effect("poison","DamageOverTime"),Effect("curse","DamageOverTime"),Effect("slow"),Effect("status.dazzled")};
         var expected=new[]{Mark.Poison,Mark.Curse,Mark.Slow,Mark.Dazzled};
         if(!Resolve(all,true).SequenceEqual(expected)||!Resolve(all.Append(all[0]),true).SequenceEqual(expected)
@@ -267,23 +271,26 @@ public partial class SideBattle
 {
     private sealed record StatusHit(Guid Fighter,string? Key,Rect2 Bounds);
     private readonly List<StatusHit> statusHits=[];
+    private static CombatantStatusEffectDto[] VisibleStatuses(CombatantRuntimeDto c) => c.StatusEffects.Where(BattleStatusPaint.IsVisible).ToArray();
     private Guid statusFighter;
     private string? statusKey;
     private int statusPage;
     private bool StatusOpen=>statusFighter!=Guid.Empty;
     private CombatantRuntimeDto? StatusOwner=>roster.FirstOrDefault(u=>u.Combatant.Id==statusFighter)?.Combatant;
     private bool StatusAvailable=>phase=="ready"&&!busy&&!Ended&&!TutorialModal&&!HorizonModalOpen&&
-        panel is not ("journal" or "meter" or "menu" or "reward" or "analysis" or "enemy-atlas" or "inspect");
+        panel is not ("journal" or "meter" or "menu" or "reward" or "analysis" or "enemy-atlas" or "inspect" or "move");
 
     private void ResetStatusWindow(){statusFighter=Guid.Empty;statusKey=null;statusPage=0;statusHits.Clear();}
     private void OpenStatus(StatusHit hit)
     {
         if(!StatusAvailable)return;
         var owner=roster.FirstOrDefault(u=>u.Combatant.Id==hit.Fighter)?.Combatant;
-        if(owner==null||owner.StatusEffects.Count==0)return;
-        var selected=owner.StatusEffects.FirstOrDefault(e=>e.Key==hit.Key)??owner.StatusEffects.First();
+        if(owner==null)return;
+        var effects=VisibleStatuses(owner);
+        if(effects.Length==0)return;
+        var selected=effects.FirstOrDefault(e=>e.Key==hit.Key)??effects[0];
         statusFighter=owner.Id;statusKey=selected.Key;
-        statusPage=Array.IndexOf(owner.StatusEffects.ToArray(),selected)/6;
+        statusPage=Array.IndexOf(effects,selected)/6;
         Controls();QueueRedraw();
     }
     private void CloseStatus(){ResetStatusWindow();Controls();QueueRedraw();}
@@ -342,13 +349,15 @@ public partial class SideBattle
     }
     private void DrawPortraitStatuses(CombatantRuntimeDto c,Rect2 portrait)
     {
-        if(!StatusAvailable||c.StatusEffects.Count==0)return;
-        var periodic=c.StatusEffects.Where(IsPeriodicChip).ToArray();
+        if(!StatusAvailable)return;
+        var effects=VisibleStatuses(c);
+        if(effects.Length==0)return;
+        var periodic=effects.Where(IsPeriodicChip).ToArray();
         // Keep the entire badge group within the portrait slot plus its margins.
         // Excess effects retain the existing accessible dossier button.
         int shown=Math.Min(2,periodic.Length);
-        int hidden=c.StatusEffects.Count-shown;
-        if(hidden>0&&shown==2){shown=1;hidden=c.StatusEffects.Count-shown;}
+        int hidden=effects.Length-shown;
+        if(hidden>0&&shown==2){shown=1;hidden=effects.Length-shown;}
         const float chip=30,gap=2;
         float width=shown*(chip+gap)+(hidden>0?chip:0)-gap;
         float x=portrait.GetCenter().X-width/2,y=portrait.Position.Y-8;
@@ -358,15 +367,16 @@ public partial class SideBattle
         }
         if(hidden>0)
         {
-            var single=hidden==1?c.StatusEffects.Except(periodic.Take(shown)).FirstOrDefault():null;
+            var single=hidden==1?effects.Except(periodic.Take(shown)).FirstOrDefault():null;
             StatusChip(c.Id,single?.Key,$"◆{hidden}",new Rect2(x,y,chip,22),single!=null?StatusInk(single):gold);
         }
     }
     private void DrawStatusRow(CombatantRuntimeDto c,float x,float y,float width)
     {
-        if(c.StatusEffects.Count==0)return;
-        if(!StatusAvailable){LabelAt(string.Join(" · ",c.StatusEffects.Select(StatusCaption)),x,y+17,13,gold,width);return;}
-        var effects=c.StatusEffects.OrderByDescending(IsPeriodicChip).ToArray();
+        var effects=VisibleStatuses(c);
+        if(effects.Length==0)return;
+        if(!StatusAvailable){LabelAt(string.Join(" · ",effects.Select(StatusCaption)),x,y+17,13,gold,width);return;}
+        effects=effects.OrderByDescending(IsPeriodicChip).ToArray();
         float right=x+width,at=x;
         for(int i=0;i<effects.Length;i++)
         {
@@ -392,8 +402,8 @@ public partial class SideBattle
     {
         if(!StatusOpen)return false;
         var owner=StatusOwner;
-        if(owner==null||owner.StatusEffects.Count==0){ResetStatusWindow();return false;}
-        var effects=owner.StatusEffects.ToArray();
+        var effects=owner==null?[]:VisibleStatuses(owner);
+        if(effects.Length==0){ResetStatusWindow();return false;}
         int pages=(effects.Length+5)/6;
         statusPage=Math.Clamp(statusPage,0,pages-1);
         for(int i=0;i<Math.Min(6,effects.Length-statusPage*6);i++)
@@ -452,7 +462,9 @@ public partial class SideBattle
     private void DrawStatusWindow()
     {
         if(StatusOwner is not {} owner)return;
-        var selected=owner.StatusEffects.FirstOrDefault(e=>e.Key==statusKey)??owner.StatusEffects.First();
+        var effects=VisibleStatuses(owner);
+        if(effects.Length==0)return;
+        var selected=effects.FirstOrDefault(e=>e.Key==statusKey)??effects[0];
         DrawRect(new Rect2(Vector2.Zero,Canvas),new Color("090711b8"));
         Box(285,194,1102,566,new Color("181528fb"));
         LabelAt("ÉTATS  ·  "+owner.DisplayName,315,249,31,gold,1035,false,true);
