@@ -42,7 +42,7 @@ public partial class SideBattle
     {
         heading="Sac de combat";
         dock=ItemDock;
-        battleItemGroups=spatial==null?GroupBattleItems(view.UsableBattleItems):[];
+        battleItemGroups=GroupBattleItems(view.UsableBattleItems);
         itemCursor=Math.Clamp(itemCursor,0,Math.Max(0,battleItemGroups.Length-1));
         page=itemCursor/ItemsPerPage;
         for(int i=page*ItemsPerPage;i<Math.Min(battleItemGroups.Length,(page+1)*ItemsPerPage);i++)
@@ -149,7 +149,7 @@ public partial class SideBattle
                 DrawRect(r.Grow(2),gold,false,2);
             }
         if(battleItemGroups.Length==0)
-            LabelAt(spatial==null?"Aucun objet utilisable":"Objets indisponibles ici",x,y+105,19,muted,ItemDock.Size.X-28);
+            LabelAt("Aucun objet utilisable",x,y+105,19,muted,ItemDock.Size.X-28);
         else
         {
             var item=battleItemGroups[itemCursor];

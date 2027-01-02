@@ -15,7 +15,6 @@ public partial class SideBattle : Control
     internal bool IsClearing=>stage==BattleStage.Clearing;
     [Signal] public delegate void FinishedEventHandler(string result);
     private IBattleSession session = null!;
-    private SpatialBattleSession? spatial;
     private IBattleSession? bound;
     private BattleReplay replay=null!;
     private Dictionary<Guid,BattleProjection.Frame>? movement;
@@ -31,7 +30,7 @@ public partial class SideBattle : Control
             throw new InvalidOperationException("Une salle de campagne exige son combat persistant.");
         if(battle!=null&&context==BattleStage.Training)
             throw new InvalidOperationException("Un combat de campagne ne peut pas être remplacé par l'atelier.");
-        stage=context;battleTheme=theme;configured=true;bound=battle;spatial=battle as SpatialBattleSession;
+        stage=context;battleTheme=theme;configured=true;bound=battle;
         collectedHerb=herb;
         roomName=title??(IsClearing?"La Clairière":"Île · Atelier de combat");
         backdrop=context switch

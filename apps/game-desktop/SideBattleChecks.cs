@@ -2,16 +2,13 @@ using Leds.GameEngine.Application.Combats.Tactical;
 using Leds.GameEngine.Domain.Combats;
 using Godot;
 using Leds.GameEngine.Application.Combats.Dtos;
-using Leds.GameEngine.Application.Runs.Dtos;
 using Leds.GameEngine.Application.Runs;
-using Leds.GameEngine.Application.Runs.Spatial;
-using Leds.GameEngine.Domain.Runs.Spatial;
 using Leds.GameEngine.Domain.Combats.Tactical;
 using Leds.GameEngine.Application.Common.Exceptions;
 
 public partial class SideBattle
 {
-    // Exercise the real Control, including drawing and button routing, on a disposable Hall run.
+    // Exercise the real Control, including drawing and button routing, on disposable training encounters.
     private bool checkingDraw;
     private async Task VerifyCombatPages()
     {
@@ -940,7 +937,6 @@ public partial class SideBattle
             PrologueFollyEncounter.Verify();
             FolieBattleProof.Verify();
             GrottoBattleProof.Verify();
-            VerifyTransport((SideBattleSession)session);
             foreach (var k in SideBattleSession.Presets)
             {
                 Reset(k); Drain();
@@ -1750,26 +1746,5 @@ public partial class SideBattle
         if(target.CurrentVitality!=100-(raw/2+raw%2)-raw)
             throw new Exception("Le second impact du vrai résolveur doit être entier.");
         GD.Print("PRIESTESS_BLESSING_COMBAT_OK : transfert, reprise, premier coup et garde, second entier, aucun effet sur coût PV.");
-    }
-
-    private static void VerifyTransport(SideBattleSession local)
-    {
-        var dto = RunDto.FromDomain(local.Run);
-        var opening = new SpatialHallBattleView(local.View.Id, 4, SpatialHallEncounterState.Active, null, dto, local.View);
-        Guid request = Guid.Empty;
-        var adapter = new SpatialBattleSession(opening, [], (o, _) =>
-        {
-            if (o.ExpectedRunRevision != 4 || o.CombatId != opening.CombatId || o.Action != SpatialHallTurnAction.EndTurn)
-                throw new Exception("Mauvais ordre spatial");
-            if (request == Guid.Empty) { request = o.RequestId; throw new IOException("Réponse perdue (test)"); }
-            if (request != o.RequestId) throw new Exception("Identifiant de relance modifié");
-            return Task.FromResult(new SpatialHallTurnResult(SpatialHallTurnStatus.Replayed, opening with { RunRevision = 5 }));
-        }, CancellationToken.None);
-        var pass = new SideBattleSession.Order("pass", local.View.ActiveCombatantId!.Value);
-        try { adapter.Send(pass).GetAwaiter().GetResult(); throw new Exception("Réponse inattendue"); }
-        catch (IOException) { }
-        adapter.Send(pass).GetAwaiter().GetResult();
-        if (adapter.Current.RunRevision != 5) throw new Exception("Révision incorrecte");
-        GD.Print("SIDE_BATTLE_RETRY_OK");
     }
 }
