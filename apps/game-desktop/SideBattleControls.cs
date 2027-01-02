@@ -223,7 +223,7 @@ public partial class SideBattle
                         else Cast(s);
                     }, LessonLock(s.Key) ?? s.UnavailableReason ?? (cd > 0 ? "Recharge" : s.LegalTargetIds?.Count > 0 ? null : "Aucune cible"));
                 }
-                if (spatial == null && view.CounterGuard is { } c && c.PorteurId == id)
+                if (view.CounterGuard is { } c && c.PorteurId == id)
                     Add("Contre-garde", () =>
                     {
                         if (c.MobileRanks?.Count > 0) Browse("mobile");

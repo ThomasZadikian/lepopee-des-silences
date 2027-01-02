@@ -86,6 +86,7 @@ public partial class NativeCampaignSmoke : Godot.Node
                 throw new Exception("La victoire ne doit pas être rejouée.");
             try{await terminal.SendAsync(request,order with{Key="pass"});throw new Exception("Réemploi incohérent accepté.");}
             catch(ConflictException){}
+            GD.Print("SIDE_BATTLE_RETRY_OK : reprise de la vraie session de campagne, requêtes idempotentes, identité non réutilisable.");
             try{await terminal.SelectRewardAsync(Guid.NewGuid(),Guid.NewGuid());throw new Exception("Choix étranger accepté.");}
             catch(ConflictException){}
             var rewardRequest=Guid.NewGuid();

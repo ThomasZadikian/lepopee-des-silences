@@ -22,7 +22,7 @@ internal static class BattleScreen
     internal static SideBattle CreateForSession(IBattleSession session,BattleStage stage,string title)
     {
         ArgumentNullException.ThrowIfNull(session);
-        if(session is not (NativeCampaignSession or SpatialBattleSession)||stage==BattleStage.Training)
+        if(session is not NativeCampaignSession||stage==BattleStage.Training)
             throw new ArgumentException("Une traversée exige une session de campagne et un décor de combat.");
         var battle=Instantiate();
         battle.Configure(stage,session,title);
@@ -30,7 +30,7 @@ internal static class BattleScreen
     }
 
     // The scenario tutorial is an authored one-off encounter (not a fallback for
-    // a persistent Palace battle). It must receive the actually collected herb.
+    // an established campaign battle). It must receive the actually collected herb.
     internal static void OpenClearingTutorial(SceneTree tree,Leds.GameEngine.Domain.Runs.RunItem herb)
     {
         ArgumentNullException.ThrowIfNull(herb);

@@ -24,3 +24,20 @@ Le 02/01, le jeton SonarCloud a été renouvelé. L’analyse peut démarrer ; l
 ## Intégration dans No'Ooluth
 
 Thomas a autorisé l'intégration le 02/01 à 11 h 58. L'arbre de la candidate combinée 18730e1 est repris ; les deux réglages d'isolation sont retirés, ce qui restaure exactement le `project.godot` de No'Ooluth d95073e. Les sauvegardes candidates restent dans leur dossier distinct ; aucune donnée existante n'est déplacée ni écrasée. Les lectures d'archive backend restent à découpler dans un chantier ultérieur.
+
+## Inventaire de décrochement backend (lot 6)
+
+La candidate combinée ne contient plus de carte ni de transport jouable de l'ancien Palais. Le dernier adaptateur du client, `SpatialBattleSession`, était référencé uniquement par le constructeur d'écran, les branches conditionnelles d'interface et une preuve de transport sur doublure. Il est retiré ; `IBattleSession` reste le contrat commun. Le contrôle `SIDE_BATTLE_RETRY_OK` est transféré à la vraie recette `NativeCampaignSmoke`, qui reprend la sauvegarde, rejoue le même identifiant sans double récompense et refuse son réemploi avec une commande différente.
+
+### Dépendances encore à traiter ; ne pas supprimer en bloc
+
+Inventaire des références aux symboles historiques (grep sur les sources, hors fichiers de données) : 9 fichiers API, 33 Application, 6 Domain, 15 Infrastructure ; 19 fichiers de tests d'intégration et 12 unitaires. Les nombres sont des fichiers référents, pas un nombre de fichiers à supprimer : certains hébergent des mécanismes communs.
+
+| Famille | Consommateurs/contrats vérifiés | Stratégie |
+|---|---|---|
+| `Palace.v2.json` | `PalaceLife.ReadEntries/Select/Initialize/Project`, `RunDto.FromDomain` (projection d'archive), `StartRunCommandHandler`, `PalaceChoicePolicy`, `SpatialPatrol`, `SpatialRunPalaceChoices/Discovery` ; inclusion Application et Dockerfile | Découpler d'abord la projection d'archive du contenu jouable. Confirmer quelles données dérivées doivent encore être lisibles ; conserver les fragments historiques et le DTO compatible. Ne pas supprimer le JSON tant que la lecture d'archive le consomme. |
+| `hall.spatial.1.json`, `palier.spatial.1.json` | `SpatialHallProfile.Load`, `SpatialPalierLayout`, `SpatialPalaceLayout`, `SpatialHallCacheAnchors` ; injection Infrastructure, inclusion Resource et Dockerfile | Retirer les générations et commandes exclusivement historiques après preuve du refus 410 et remplacement des tests d'infrastructure génériques par des fixtures synthétiques. Conserver les lecteurs et la persistance nécessaires aux anciennes lignes. |
+| Quatre profils d'ennemis historiques | `Program` les enregistre seulement quand `LegacyPalaceArchiveExecution.Enabled` (valeur vraie uniquement dans les fixtures `RequestContractTests`), `DeveloperCombatTraining` rejette ces identités sur la configuration normale ; `CombatSkillEffectResolver.HallButler` appelle encore `DeveloperPlateauTraining.Create` | Découpler le harness, supprimer profils/spawns/effets historiques avec assertion explicite d'absence, préserver le routage générique et l'atelier non historique. |
+| API / DI / stockage | `TraversalAvailability` ferme traversée et preview, autorise uniquement GET archivés authentifiés et atelier générique ; `LegacyPalaceArchiveExecution` n'est pas un drapeau de configuration. Les repositories sont encore employés par les lecteurs/migrations et la fixture legacy des contrats. | Conserver le contrat d'archive, les vérifications d'identité et les migrations ; retirer les entrées d'exécution uniquement après remplacement des tests de socle. Ne jamais effacer les lignes des bases déployées. |
+
+Le lot suivant doit séparer les lecteurs historiques des commandes de jeu, puis supprimer les sources anciennes devenues réellement orphelines, sans reconstituer les futures cartes de l'acte III.
