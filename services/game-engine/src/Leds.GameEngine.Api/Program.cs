@@ -25,14 +25,21 @@ builder.Services.AddSwaggerGen();
 // remains development-only and never opens a real traversal.
 builder.Services.AddGameEngineApplication();
 builder.Services.AddGameEngineInfrastructure(builder.Configuration);
-var enemyProfiles = builder.Configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
-foreach (var builtIn in new[] { HallWatcherProfile.Create(), HallButlerProfile.Create(),
-    DeveloperPlateauTraining.CampaignProfile(), DeveloperSentinelTraining.CampaignProfile() })
+// The retired Hall is not part of any deployed traversal or new workshop.
+builder.Services.AddSingleton(new LegacyPalaceArchiveExecution());
+builder.Services.AddSingleton(provider =>
 {
-    if (!enemyProfiles.Any(profile => string.Equals(profile.EnemyKey, builtIn.EnemyKey, StringComparison.OrdinalIgnoreCase)))
-        enemyProfiles = [.. enemyProfiles, builtIn];
-}
-builder.Services.AddSingleton(new CampaignEnemyProfiles(enemyProfiles));
+    var configuration = provider.GetRequiredService<IConfiguration>();
+    var archive = provider.GetRequiredService<LegacyPalaceArchiveExecution>();
+    var profiles = configuration.GetSection("CatalogContent:CampaignEnemyProfiles").Get<CampaignEnemyProfile[]>() ?? [];
+    if (!archive.Enabled)
+        return new CampaignEnemyProfiles(profiles.Where(p => !p.EnemyKey.StartsWith("canon.enemy.", StringComparison.OrdinalIgnoreCase)).ToArray());
+    foreach (var builtIn in new[] { HallWatcherProfile.Create(), HallButlerProfile.Create(),
+        DeveloperPlateauTraining.CampaignProfile(), DeveloperSentinelTraining.CampaignProfile() })
+        if (!profiles.Any(profile => string.Equals(profile.EnemyKey, builtIn.EnemyKey, StringComparison.OrdinalIgnoreCase)))
+            profiles = [.. profiles, builtIn];
+    return new CampaignEnemyProfiles(profiles);
+});
 builder.Services.AddSingleton<DeveloperCombatTrainingAccess>(provider =>
 {
     var environment = provider.GetRequiredService<IWebHostEnvironment>();

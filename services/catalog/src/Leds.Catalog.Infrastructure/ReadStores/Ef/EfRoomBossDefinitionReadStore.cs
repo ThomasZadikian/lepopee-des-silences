@@ -23,7 +23,7 @@ public sealed class EfRoomBossDefinitionReadStore : IRoomBossDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Boss(e.Key, e.EnemyDefinitionKey)).Select(MapToDomain).ToArray();
     }
 
     public async Task<IRoomBossDefinition?> GetByKeyAsync(string key, CancellationToken cancellationToken)
@@ -39,7 +39,7 @@ public sealed class EfRoomBossDefinitionReadStore : IRoomBossDefinitionReadStore
         var entity = await _context.RoomBossDefinitions
             .FirstOrDefaultAsync(e => e.RoomType == roomType, cancellationToken);
 
-        return entity is null ? null : MapToDomain(entity);
+        return entity is null || RetiredPalaceContent.Boss(entity.Key, entity.EnemyDefinitionKey) ? null : MapToDomain(entity);
     }
 
     private static IRoomBossDefinition MapToDomain(RoomBossDefinitionEntity entity)
@@ -54,6 +54,6 @@ public sealed class EfRoomBossDefinitionReadStore : IRoomBossDefinitionReadStore
             entity.RoomType,
             entity.BaseDifficulty,
             tags,
-            Enum.Parse<CatalogContentStatus>(entity.Status));
+            RetiredPalaceContent.Boss(entity.Key, entity.EnemyDefinitionKey) ? CatalogContentStatus.Deprecated : Enum.Parse<CatalogContentStatus>(entity.Status));
     }
 }

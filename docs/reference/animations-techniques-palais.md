@@ -1,5 +1,7 @@
 # Infinite Way · Catalogue de production des animations de combat
 
+> **Archive de l’ancien Palais.** Le contenu spécifique Hall/Palier de ce document est retiré de la campagne active. Les principes génériques réutilisables restent valides lorsqu’ils ne sont pas remplacés par la DA actuelle. Voir [le décommissionnement](../technical/decommission-palais.md).
+
 **À transmettre à ASTRA.** Ce document sépare le répertoire jouable relevé sur `feature/room-2` au commit `ab34f793` et les demandes de fabrication. La cible visuelle est **Figures du Palais** : silhouettes illustrées et peintes, traînées à la matière visible, lumière locale maîtrisée, ancrages cohérents avec la perspective du Hall et du Palier. Les joueurs gardent leurs poses de combat et leurs rangs. Les cinématiques de salle, d’introduction et de fin de rencontre ne font pas partie de cette commande.
 
 **Lecture.** **D** = signature ou chorégraphie dédiée dans le client ; **C** = effet partagé/rendu de secours ; **E** = événement, parenthèse ou déclinaison, pas une nouvelle commande. Les lignes **Dev** sont testables dans les scénarios de l’Île et ne sont pas des rencontres supplémentaires de la traversée. Les descriptions précisent le geste et la cible, pas l’équilibrage. Le moteur, ses événements et ses cibles demeurent l’autorité.

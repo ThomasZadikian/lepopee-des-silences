@@ -1,3 +1,4 @@
+using Leds.Catalog.Domain.CatalogContent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Leds.Catalog.Domain.Npcs;
@@ -86,7 +87,8 @@ public sealed class ExternalCatalogContentSeeder
 
             foreach (var npc in pack.Npcs ?? [])
             {
-                changed += await UpsertNpcAsync(npc, now, cancellationToken);
+                if (!RetiredPalaceContent.Npc(npc.Key))
+                    changed += await UpsertNpcAsync(npc, now, cancellationToken);
             }
 
             foreach (var pool in pack.RewardCursePools ?? [])

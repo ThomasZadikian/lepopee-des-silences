@@ -36,11 +36,17 @@ public static class DeveloperCombatTraining
 
     public static bool IsTraining(Run run) => run.Mode == RunMode.DeveloperCombatTraining;
 
+    public static bool ContainsRetiredPalace(Run run)=>
+        DeveloperHallTraining.SourceRunId(run)!=null ||
+        run.ActiveCombatId!=null&&run.RequireActiveTacticalCombat().Enemies.Any(e=>
+            e.SourceDefinitionKey.StartsWith("canon.enemy.",StringComparison.OrdinalIgnoreCase)||
+            e.SourceDefinitionKey.ToLowerInvariant() is "boss.tome-ouvert" or "boss.final.himlit");
+
     public static bool AcceptsScenario(string scenario) => Scenarios.Contains(scenario, StringComparer.Ordinal)
         || scenario == DeveloperBossTraining.Scenario
         || DeveloperEnemyTalentTraining.Parse(scenario) is not null;
 
-    public static string? ValidationError(DeveloperTrainingSetup setup)
+    public static string? ValidationError(DeveloperTrainingSetup setup,bool allowRetiredEnemies=false)
     {
         if (setup.Enemies is not { Count: >= 1 and <= 3 } enemies)
             return "Choisis entre un et trois ennemis.";
@@ -67,7 +73,7 @@ public static class DeveloperCombatTraining
             }
             else
             {
-                if (enemy.Kind is not ("dummy" or "plateau" or "sentinel"))
+                if (enemy.Kind is not ("dummy" or "plateau" or "sentinel") || (!allowRetiredEnemies && enemy.Kind is ("plateau" or "sentinel")))
                     return "Choisis un ennemi disponible dans l’atelier.";
                 if (enemy.Level == 1 && enemy.Branch is not null)
                     return "Un ennemi de niveau 1 ne possède que son inné.";
@@ -104,7 +110,7 @@ public static class DeveloperCombatTraining
         character.DefinitionKey is "character.player.self" or "player.self";
 
     public static Run Create(Guid playerId, string accountName, PlayerRunSnapshotCharacter selected, string scenario,
-        DateTimeOffset now, CombatTalentProgression? bossTalents = null, DeveloperTrainingSetup? setup = null)
+        DateTimeOffset now, CombatTalentProgression? bossTalents = null, DeveloperTrainingSetup? setup = null,bool allowRetiredEnemies=false)
     {
         ArgumentNullException.ThrowIfNull(selected);
         if (setup is null)
@@ -114,7 +120,7 @@ public static class DeveloperCombatTraining
         else
         {
             if (scenario != ConfigurationScenario) throw new ArgumentOutOfRangeException(nameof(scenario));
-            if (ValidationError(setup) is { } error) throw new ArgumentException(error, nameof(setup));
+            if (ValidationError(setup,allowRetiredEnemies) is { } error) throw new ArgumentException(error, nameof(setup));
         }
         if (!IsPorteur(selected))
             throw new ArgumentException("Only a playable Porteur can enter the combat training.", nameof(selected));

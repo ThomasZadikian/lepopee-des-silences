@@ -1,5 +1,7 @@
 # Combat illustré · Figures du Palais
 
+> **Archive de l’ancien Palais.** Le contenu spécifique Hall/Palier de ce document est retiré de la campagne active. Les principes génériques réutilisables restent valides lorsqu’ils ne sont pas remplacés par la DA actuelle. Voir [le décommissionnement](../technical/decommission-palais.md).
+
 > **Création de sprites Godot.** Utiliser le [squelette commun et les gabarits Pixel expressif A](sprites-pixel-expressif.md#squelette-commun-de-création) pour les héros, les PNJ et les créatures. Les portraits et les illustrations gardent leurs propres formats.
 
 > Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.

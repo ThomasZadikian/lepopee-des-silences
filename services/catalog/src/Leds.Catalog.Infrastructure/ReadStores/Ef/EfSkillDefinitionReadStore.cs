@@ -25,7 +25,7 @@ public sealed class EfSkillDefinitionReadStore : ISkillDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Skill(e.Key)).Select(MapToDomain).ToArray();
     }
 
     public async Task<ISkillDefinition?> GetByKeyAsync(string key, CancellationToken cancellationToken)
@@ -42,7 +42,7 @@ public sealed class EfSkillDefinitionReadStore : ISkillDefinitionReadStore
             .Where(e => e.Status == "Active" && e.SkillType == skillType)
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Skill(e.Key)).Select(MapToDomain).ToArray();
     }
 
     public async Task<IReadOnlyCollection<ISkillDefinition>> ListByKeysAsync(IReadOnlyCollection<string> keys, CancellationToken cancellationToken)
@@ -70,7 +70,7 @@ public sealed class EfSkillDefinitionReadStore : ISkillDefinitionReadStore
             entity.Key, entity.Name, entity.Description, entity.Version,
             entity.SkillType, entity.TargetingType, entity.EffectType,
             entity.ManaCost, entity.ChargeCost, entity.BasePower,
-            Enum.Parse<CatalogContentStatus>(entity.Status),
+            RetiredPalaceContent.Skill(entity.Key) ? CatalogContentStatus.Deprecated : Enum.Parse<CatalogContentStatus>(entity.Status),
             effects,
             category: entity.Category,
             basePowerIsPercentOfMaxVitality: entity.BasePowerIsPercentOfMaxVitality,

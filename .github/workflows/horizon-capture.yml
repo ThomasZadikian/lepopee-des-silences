@@ -1,7 +1,7 @@
 name: Horizon native screenshots
 on:
   push:
-    branches: [feature/horizon-combat]
+    branches: [feature/horizon-combat, feature/decommission-palais]
   workflow_dispatch:
 permissions:
   contents: read

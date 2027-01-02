@@ -1,5 +1,7 @@
 # Le Palier · direction artistique V2
 
+> **Archive de l’ancien Palais.** Le contenu spécifique Hall/Palier de ce document est retiré de la campagne active. Les principes génériques réutilisables restent valides lorsqu’ils ne sont pas remplacés par la DA actuelle. Voir [le décommissionnement](../technical/decommission-palais.md).
+
 > Référence de l’ancien client web. Les liens de code pointent vers son historique ; ces comportements ne sont pas tous portés dans Godot.
 
 Le Palier est identifié par `room.palier`. Le jeu charge les textures retenues sous [assets/palier](https://github.com/ThomasZadikian/lepopee-des-silences/tree/85f0aa289290e8e826cecb720a42b0a007755c64/apps/game-client/src/assets/palier). La référence de production historique est le **lot de quatre archives** en V2 : `node verifier.cjs` renvoie « 235 fichiers vérifiés, 0 erreur(s) », y compris après `node build.cjs`. Le HTML du prototype, sa copie de Three.js, ses planches et les originaux ne sont pas inclus dans le client.

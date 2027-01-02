@@ -28,11 +28,12 @@ public sealed class DeveloperCombatTrainingTests
             new("plateau", 7, "Rare", "service"),
             new("sentinel", 7, "Epic", "sommation")
         ]);
-        DeveloperCombatTraining.ValidationError(setup).Should().BeNull();
-        DeveloperCombatTraining.ValidationError(new([new("plateau", 7, "Rare", "bastion")])).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(setup).Should().NotBeNull();
+        DeveloperCombatTraining.ValidationError(setup,allowRetiredEnemies:true).Should().BeNull();
+        DeveloperCombatTraining.ValidationError(new([new("plateau", 7, "Rare", "bastion")]),allowRetiredEnemies:true).Should().NotBeNull();
         var selected = new PlayerRunSnapshotCharacter(Guid.NewGuid(), "character.player.self", "Porteur",
             new PlayerRunSnapshotCharacterStats(100, 12, 6, 0, 10, 0, 0, 8, 0), []);
-        var run = DeveloperCombatTraining.Create(PlayerId, "Test", selected, DeveloperCombatTraining.ConfigurationScenario, Now, setup: setup);
+        var run = DeveloperCombatTraining.Create(PlayerId, "Test", selected, DeveloperCombatTraining.ConfigurationScenario, Now, setup: setup,allowRetiredEnemies:true);
         var battle = run.RequireActiveTacticalCombat();
         battle.RankOf(battle.Enemies.First()).Should().Be(SideBattleRank.Middle);
         battle.RankOf(battle.Enemies.Last()).Should().Be(SideBattleRank.Front);

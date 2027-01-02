@@ -38,7 +38,7 @@ public sealed class EfItemDefinitionReadStore : IItemDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDto).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Item(e.Key)).Select(MapToDto).ToArray();
     }
 
     private static ItemDefinitionDto MapToDto(ItemDefinitionEntity entity)
@@ -67,7 +67,7 @@ public sealed class EfItemDefinitionReadStore : IItemDefinitionReadStore
             entity.MaxStack,
             entity.IsUsableInCombat,
             entity.IsUsableOutsideCombat,
-            entity.Status,
+            RetiredPalaceContent.Item(entity.Key) ? "Deprecated" : entity.Status,
             IsPermanentEligible: string.Equals(entity.Duration, nameof(ItemDuration.Permanent), StringComparison.OrdinalIgnoreCase),
             EquipmentEffects: equipmentEffects.Select(ItemEquipmentEffectDto.FromDomain).ToArray(),
             IsContainer: entity.IsContainer,

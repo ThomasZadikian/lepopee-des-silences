@@ -33,26 +33,20 @@ using (var scope = app.Services.CreateScope())
 
     var runsEnabled = app.Configuration.GetValue<bool>("CatalogContent:RunsEnabled");
     var hallCombatLoop = app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
-    // The Hall stage deliberately does not import the previous catalogue.
-    if (runsEnabled && !hallCombatLoop && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
+    var oldPalaceRequested = hallCombatLoop || app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false);
+    if (oldPalaceRequested)
+        app.Logger.LogWarning("Legacy Palace publication flags are retired and ignored.");
+    if (runsEnabled && !oldPalaceRequested && app.Configuration.GetValue<bool>("CatalogSeed:ApplyOnStartup"))
     {
         var externalSeeder = scope.ServiceProvider.GetRequiredService<ExternalCatalogContentSeeder>();
         await externalSeeder.ApplyAsync();
     }
 
-    if (hallCombatLoop)
-    {
-        await CatalogHallCombatLoopBootstrap.ApplyAsync(dbContext);
-        await CatalogPalierBootstrap.ApplyAsync(dbContext);
-    }
-    else if (app.Configuration.GetValue("CatalogContent:PublishHallWatcher", false))
-        await CatalogHallWatcherBootstrap.ApplyAsync(dbContext);
-
     var integrityValidator = scope.ServiceProvider.GetRequiredService<CatalogIntegrityValidator>();
-    if (runsEnabled)
+    if (runsEnabled && !oldPalaceRequested)
     {
         await CatalogCampaignLawsBootstrap.ApplyAsync(dbContext);
-        await integrityValidator.ValidateAsync(hallCombatLoop: hallCombatLoop);
+        await integrityValidator.ValidateAsync(hallCombatLoop: false);
     }
     else
     {

@@ -24,7 +24,7 @@ public sealed class EfEnemyDefinitionReadStore : IEnemyDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Enemy(e.Key)).Select(MapToDomain).ToArray();
     }
 
     public async Task<IEnemyDefinition?> GetByKeyAsync(string key, CancellationToken cancellationToken)
@@ -43,7 +43,7 @@ public sealed class EfEnemyDefinitionReadStore : IEnemyDefinitionReadStore
             .Where(e => e.Status == "Active" && e.CompatibleRoomTypesJson.Contains(roomType))
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Enemy(e.Key)).Select(MapToDomain).ToArray();
     }
 
     public async Task<IReadOnlyCollection<IEnemyDefinition>> ListCompatibleAsync(string roomType, int riskLevel, CancellationToken cancellationToken)
@@ -56,7 +56,7 @@ public sealed class EfEnemyDefinitionReadStore : IEnemyDefinitionReadStore
                 && e.MaxRiskLevel >= riskLevel)
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Enemy(e.Key)).Select(MapToDomain).ToArray();
     }
 
     private static IEnemyDefinition MapToDomain(EnemyDefinitionEntity entity)
@@ -78,7 +78,7 @@ public sealed class EfEnemyDefinitionReadStore : IEnemyDefinitionReadStore
             compatibleRoomTypes,
             tags,
             skillKeys,
-            Enum.Parse<CatalogContentStatus>(entity.Status),
+            RetiredPalaceContent.Enemy(entity.Key) ? CatalogContentStatus.Deprecated : Enum.Parse<CatalogContentStatus>(entity.Status),
             attackPower: entity.StatBlock?.AttackPower ?? 0,
             defense: entity.StatBlock?.Defense ?? 0,
             speed: entity.StatBlock?.Speed ?? 10,

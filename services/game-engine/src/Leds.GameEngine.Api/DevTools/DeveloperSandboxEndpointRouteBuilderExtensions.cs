@@ -34,7 +34,8 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
 
         group.MapGet("/current", GetCurrentAsync);
         group.MapPost("/reset", ResetAsync);
-        group.MapPost("/from-hall/{runId:guid}", StartFromHallAsync)
+        if(endpoints.ServiceProvider.GetRequiredService<LegacyPalaceArchiveExecution>().Enabled)
+            group.MapPost("/from-hall/{runId:guid}", StartFromHallAsync)
             .WithMetadata(new Middleware.AllowsSpatialRunAttribute(spatialOnly: true))
             .AddEndpointFilter(new DeveloperRunAccessFilter());
         return endpoints;
@@ -45,6 +46,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         ClaimsPrincipal user,
         IRunRepository repository,
         DeveloperCombatTrainingAccess trainingAccess,
+        LegacyPalaceArchiveExecution archive,
         CancellationToken cancellationToken)
     {
         if (!TryGetPlayerId(user, out var playerId))
@@ -52,7 +54,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
 
         var mode = trainingAccess.Enabled ? RunMode.DeveloperCombatTraining : RunMode.DeveloperSandbox;
         var run = await repository.GetOpenByPlayerIdAsync(playerId, mode, cancellationToken);
-        if (run?.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId != characterId)
+        if (run?.PlayerSnapshot?.Characters.FirstOrDefault()?.CharacterId != characterId || run!=null&&!archive.Enabled&&DeveloperCombatTraining.ContainsRetiredPalace(run))
             run = null;
 
         return Results.Ok(new DeveloperSandboxResponse(run is null ? null : RunDto.FromDomain(run)));
@@ -66,6 +68,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
         ISender sender,
         IPlayerRunSnapshotGateway playerGateway,
         DeveloperCombatTrainingAccess trainingAccess,
+        LegacyPalaceArchiveExecution archive,
         CancellationToken cancellationToken)
     {
         if (!TryGetPlayerId(user, out var playerId))
@@ -79,7 +82,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             {
                 if (request.Scenario is not null)
                     return Results.BadRequest(new { message = "Choisis une configuration ou un scénario, pas les deux." });
-                if (DeveloperCombatTraining.ValidationError(setup) is { } error)
+                if (DeveloperCombatTraining.ValidationError(setup,archive.Enabled) is { } error)
                     return Results.BadRequest(new { message = error });
             }
             else if (!DeveloperCombatTraining.AcceptsScenario(scenario))
@@ -93,7 +96,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             if (character is null || !DeveloperCombatTraining.IsPorteur(character))
                 return Results.NotFound(new { message = "Porteur introuvable pour ce compte." });
 
-            var run = DeveloperCombatTraining.Create(playerId, snapshot.DisplayName, character, scenario, clock.UtcNow, setup: setup);
+            var run = DeveloperCombatTraining.Create(playerId, snapshot.DisplayName, character, scenario, clock.UtcNow, setup: setup,allowRetiredEnemies:archive.Enabled);
             var previousTraining = await repository.GetOpenByPlayerIdAsync(playerId,
                 RunMode.DeveloperCombatTraining, cancellationToken);
             if (previousTraining is not null)
@@ -138,7 +141,7 @@ public static class DeveloperSandboxEndpointRouteBuilderExtensions
             return Results.Conflict(new { message = "L’atelier est accessible depuis le Hall, hors combat et hors événement." });
         if (setup.HeroTalent is not null || setup.HeroicRank is not null || setup.ReinforcedParty)
             return Results.BadRequest(new { message = "L’équipe reprend les talents et caractéristiques de la traversée." });
-        if (DeveloperCombatTraining.ValidationError(setup) is { } error)
+        if (DeveloperCombatTraining.ValidationError(setup,allowRetiredEnemies:true) is { } error)
             return Results.BadRequest(new { message = error });
 
         var now = clock.UtcNow;

@@ -1,5 +1,7 @@
 # Documentation de référence
 
+> **Candidate de décommissionnement :** voir [le périmètre et les contrôles](technical/decommission-palais.md). Les documents Hall/Palier de l’ancien Palais sont historiques ; ne pas les réutiliser comme catalogue de contenu actif.
+
 **Le tome des silences - Infinite way** est le jeu ; le livre *Le Regard d’Élise* demeure un projet distinct. Ce corpus décrit les sources, pas un environnement déployé. Les SFD documentent aussi les comportements du client historique conservés comme référence : leur présence ne certifie pas qu’ils sont tous raccordés à l’exécutable.
 
 ## Point d’entrée

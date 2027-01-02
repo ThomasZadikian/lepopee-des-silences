@@ -87,6 +87,10 @@ public sealed class GameEngineApiFactory : WebApplicationFactory<Program>, IAsyn
 
         builder.ConfigureServices(services =>
         {
+            // Historical contract tests use the archive harness only. Production DI always retires the Hall.
+            services.RemoveAll<Leds.GameEngine.Application.DevTools.LegacyPalaceArchiveExecution>();
+            services.AddSingleton(new Leds.GameEngine.Application.DevTools.LegacyPalaceArchiveExecution(true));
+            Leds.GameEngine.Infrastructure.DependencyInjection.InfrastructureServiceCollectionExtensions.RegisterLegacyPalaceArchiveBossBehaviors(services);
             services.RemoveAll<ICatalogContentGateway>();
             services.RemoveAll<IPlayerRunSnapshotGateway>();
             services.RemoveAll<IPlayerProfileGateway>();

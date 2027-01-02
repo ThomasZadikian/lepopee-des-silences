@@ -39,7 +39,7 @@ public static class DeveloperHallTraining
             throw new ArgumentException("The source run must be exploring the Hall.", nameof(source));
         if (setup.HeroTalent is not null || setup.HeroicRank is not null || setup.ReinforcedParty)
             throw new ArgumentException("A Hall exercise uses the current party.", nameof(setup));
-        if (DeveloperCombatTraining.ValidationError(setup) is { } error)
+        if (DeveloperCombatTraining.ValidationError(setup,allowRetiredEnemies:true) is { } error)
             throw new ArgumentException(error, nameof(setup));
 
         var node = MapNode.Create(NodeEventType.Combat, riskLevel: 20, rewardProfile: "training.no-loot",

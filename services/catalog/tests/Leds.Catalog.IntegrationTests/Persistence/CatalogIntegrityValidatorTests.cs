@@ -1,4 +1,6 @@
 using FluentAssertions;
+using Leds.Catalog.Domain.CatalogContent;
+using Leds.Catalog.Infrastructure.ReadStores.Ef;
 using Leds.Catalog.Infrastructure.Persistence;
 using Leds.Catalog.Infrastructure.Persistence.Entities;
 using Microsoft.EntityFrameworkCore;
@@ -211,6 +213,30 @@ public sealed class CatalogIntegrityValidatorTests
         stored.Id.Should().Be(archetype.Id);
         (await context.ItemDefinitions.CountAsync()).Should().Be(7);
         (await context.SkillDefinitions.CountAsync()).Should().Be(6);
+    }
+
+    [Fact]
+    public async Task RetiredHallRowsAreArchivedButNeverListedAsPlayable()
+    {
+        await using var context = _fixture.CreateContext().Context;
+        await CatalogHallCombatLoopBootstrap.ApplyAsync(context);
+        await CatalogPalierBootstrap.ApplyAsync(context);
+        var ct = CancellationToken.None;
+        var enemies = new EfEnemyDefinitionReadStore(context);
+        var skills = new EfSkillDefinitionReadStore(context);
+        var worlds = new EfWorldDefinitionReadStore(context);
+        var rooms = new EfRoomDefinitionReadStore(context);
+        var items = new EfItemDefinitionReadStore(context);
+
+        (await enemies.ListActiveAsync(ct)).Should().NotContain(e => RetiredPalaceContent.Enemy(e.Key.Value));
+        (await skills.ListActiveAsync(ct)).Should().NotContain(e => RetiredPalaceContent.Skill(e.Key.Value));
+        (await worlds.ListActiveAsync(ct)).Should().NotContain(e => RetiredPalaceContent.World(e.Key));
+        (await rooms.ListActiveAsync(ct)).Should().NotContain(e => RetiredPalaceContent.Room(e.Key, e.WorldKey));
+        (await items.ListActiveDtosAsync(ct)).Should().NotContain(e => RetiredPalaceContent.Item(e.Key));
+        (await enemies.GetByKeyAsync("canon.enemy.veilleur-tapis", ct))!.Status.Should().Be(CatalogContentStatus.Deprecated);
+        (await skills.GetByKeyAsync("canon.skill.dictee", ct))!.Status.Should().Be(CatalogContentStatus.Deprecated);
+        (await items.GetDtoByKeyAsync("item.palace-forge-shard", ct))!.Status.Should().Be("Deprecated");
+        (await context.EnemyDefinitions.AnyAsync(e => e.Key == "canon.enemy.veilleur-tapis")).Should().BeTrue();
     }
 
     [Fact]

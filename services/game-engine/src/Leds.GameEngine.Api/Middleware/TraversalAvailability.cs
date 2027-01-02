@@ -10,9 +10,13 @@ public static class TraversalAvailability
 {
     private const string SuspensionMessage = "Les traversées sont temporairement suspendues pendant la reconstruction du catalogue.";
 
+    private const string RetiredMessage = "L’ancien Palais a été décommissionné. Les traversées historiques sont en lecture seule.";
+
     public static WebApplication UseTraversalAvailability(this WebApplication app)
     {
-        var enabled = app.Configuration.GetValue("CatalogContent:RunsEnabled", false);
+        var configured = app.Configuration.GetValue("CatalogContent:RunsEnabled", false);
+        var retired = !app.Services.GetRequiredService<LegacyPalaceArchiveExecution>().Enabled;
+        var enabled = configured && !retired;
         var hallCombatLoop = enabled && app.Configuration.GetValue("CatalogContent:PublishHallCombatLoop", false);
         var training = app.Services.GetRequiredService<DeveloperCombatTrainingAccess>().Enabled;
         app.MapGet("/api/v2/traversal-availability", () => TypedResults.Ok(new
@@ -20,7 +24,8 @@ public static class TraversalAvailability
             enabled,
             hallCombatLoop,
             developerTrainingEnabled = training,
-            message = enabled ? null : SuspensionMessage
+            legacyPalaceRetired = retired,
+            message = enabled ? null : retired && configured ? RetiredMessage : SuspensionMessage
         }));
 
         if (!enabled)
@@ -28,10 +33,25 @@ public static class TraversalAvailability
             app.Use(async (context, next) =>
             {
                 var request = context.Request;
-                if (!IsTraversalPath(request.Path) || (training && IsTrainingLobby(request)))
+                if ((!IsTraversalPath(request.Path) && !(retired && IsHallPreview(request.Path))) || (training && IsTrainingLobby(request)))
                 {
                     await next(context);
                     return;
+                }
+
+                // Old archives can be inspected with their real owner only. No
+                // old generation, reward, movement or combat command is permitted.
+                if (retired && configured && TryGetArchivedRun(request, out var archivedId))
+                {
+                    var subject = context.User.FindFirstValue("sub") ?? context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+                    if (context.User.Identity?.IsAuthenticated != true || !Guid.TryParse(subject, out var playerId))
+                    { await Results.Unauthorized().ExecuteAsync(context); return; }
+                    var repository = context.RequestServices.GetRequiredService<IRunRepository>();
+                    var old = await repository.GetByIdAsync(new RunId(archivedId), context.RequestAborted);
+                    if (old is null || old.PlayerId != playerId)
+                    { await Results.NotFound().ExecuteAsync(context); return; }
+                    if (!DeveloperCombatTraining.IsTraining(old))
+                    { await next(context); return; }
                 }
 
                 if (training && TryGetTrainingRunId(request, out var runId))
@@ -51,7 +71,7 @@ public static class TraversalAvailability
 
                     var repository = context.RequestServices.GetRequiredService<IRunRepository>();
                     var run = await repository.GetByIdAsync(new RunId(runId), context.RequestAborted);
-                    if (run is null || run.PlayerId != playerId || !DeveloperCombatTraining.IsTraining(run))
+                    if (run is null || run.PlayerId != playerId || !DeveloperCombatTraining.IsTraining(run) || (retired && DeveloperCombatTraining.ContainsRetiredPalace(run)))
                     {
                         await Results.NotFound().ExecuteAsync(context);
                         return;
@@ -67,10 +87,11 @@ public static class TraversalAvailability
                     return;
                 }
 
+                var closed = retired && (configured || IsHallPreview(request.Path));
                 await Results.Problem(
-                    title: SuspensionMessage,
-                    statusCode: StatusCodes.Status503ServiceUnavailable,
-                    extensions: new Dictionary<string, object?> { ["code"] = "traversals_suspended" })
+                    title: closed ? RetiredMessage : SuspensionMessage,
+                    statusCode: closed ? StatusCodes.Status410Gone : StatusCodes.Status503ServiceUnavailable,
+                    extensions: new Dictionary<string, object?> { ["code"] = closed ? "palace_retired" : "traversals_suspended" })
                     .ExecuteAsync(context);
             });
         }
@@ -97,6 +118,17 @@ public static class TraversalAvailability
             || (HttpMethods.IsPost(request.Method) && segments.Length == 3
                 && segments[1].Equals("tactical-combat", StringComparison.OrdinalIgnoreCase)
                 && segments[2].ToLowerInvariant() is "rank" or "skill" or "counter-guard" or "end-turn");
+    }
+
+    private static bool IsHallPreview(PathString path)=>
+        path.StartsWithSegments("/api/v2/hall-spatial-preview", StringComparison.OrdinalIgnoreCase);
+
+    private static bool TryGetArchivedRun(HttpRequest request,out Guid runId)
+    {
+        runId=Guid.Empty;
+        if(!HttpMethods.IsGet(request.Method)||!request.Path.StartsWithSegments("/api/v2/runs",StringComparison.OrdinalIgnoreCase,out var tail))return false;
+        var segments=(tail.Value??string.Empty).Split('/',StringSplitOptions.RemoveEmptyEntries);
+        return (segments.Length==1||segments.Length==2&&segments[1].Equals("inventory",StringComparison.OrdinalIgnoreCase))&&Guid.TryParse(segments[0],out runId);
     }
 
     private static bool IsTraversalPath(PathString path) =>

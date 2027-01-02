@@ -19,7 +19,8 @@ internal static class BattleCommandRouter
     internal static TacticalEnemyTurnDriver CreateEnemyDriver(CombatSkillEffectResolver resolver,IClock clock,
         Func<TacticalCombat,Combatant,SideBattleRank?>? scriptedMove=null)=>
         new(resolver,clock,typeof(IBossBehavior).Assembly.GetTypes()
-            .Where(t=>!t.IsAbstract&&typeof(IBossBehavior).IsAssignableFrom(t)&&t.GetConstructor(Type.EmptyTypes)!=null)
+            .Where(t=>!t.IsAbstract&&typeof(IBossBehavior).IsAssignableFrom(t)&&t.GetConstructor(Type.EmptyTypes)!=null
+                && !typeof(Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.CanonBossBehaviorBase).IsAssignableFrom(t))
             .Select(t=>(IBossBehavior)Activator.CreateInstance(t)!),scriptedMove);
 
     internal static Task<TacticalCombatResponse> Send(Run run,Order order,IRunRepository runs,

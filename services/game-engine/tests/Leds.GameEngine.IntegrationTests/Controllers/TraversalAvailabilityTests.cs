@@ -3,6 +3,8 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
+using Leds.GameEngine.Application.Combats.EnemyTurns.Bossing;
 
 namespace Leds.GameEngine.IntegrationTests.Controllers;
 
@@ -36,6 +38,31 @@ public sealed class TraversalAvailabilityTests
         Assert.False(status.GetProperty("enabled").GetBoolean());
         Assert.False(string.IsNullOrWhiteSpace(status.GetProperty("message").GetString()));
         Assert.True((await client.GetAsync("/health/live")).IsSuccessStatusCode);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/v2/runs")]
+    [InlineData("POST", "/api/dev/v2/sandboxes/from-hall")]
+    [InlineData("GET", "/api/v2/hall-spatial-preview")]
+    [InlineData("POST", "/api/v2/runs/11111111-1111-1111-1111-111111111111/resume")]
+    public async Task LegacyConfigurationCannotReactivateRetiredPalace(string method, string path)
+    {
+        using var factory = CreateFactory().WithWebHostBuilder(builder =>
+        {
+            builder.UseSetting("CatalogContent:RunsEnabled", "true");
+            builder.UseSetting("CatalogContent:PublishHallCombatLoop", "true");
+        });
+        using var client = CreateClient(factory);
+        using var request = new HttpRequestMessage(new HttpMethod(method), path);
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Gone, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("palace_retired", body.GetProperty("code").GetString());
+        var status = await client.GetFromJsonAsync<JsonElement>("/api/v2/traversal-availability");
+        Assert.False(status.GetProperty("enabled").GetBoolean());
+        Assert.True(status.GetProperty("legacyPalaceRetired").GetBoolean());
+        Assert.False(status.GetProperty("hallCombatLoop").GetBoolean());
+        Assert.DoesNotContain(factory.Services.GetServices<IBossBehavior>(), b => b.BossKey.StartsWith("canon.enemy.", StringComparison.OrdinalIgnoreCase));
     }
 
     private static WebApplicationFactory<Program> CreateFactory() =>

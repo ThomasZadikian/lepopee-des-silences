@@ -6,6 +6,9 @@ using Leds.GameEngine.Api.Controllers;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Leds.GameEngine.Application.DevTools;
 
 namespace Leds.GameEngine.IntegrationTests.Controllers;
 
@@ -40,6 +43,11 @@ public sealed class RequestContractTests
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<LegacyPalaceArchiveExecution>();
+                services.AddSingleton(new LegacyPalaceArchiveExecution(true));
+            });
             builder.UseSetting("Authentication:Jwt:SigningKey", "request-contract-test-jwt-key-not-for-production");
             builder.ConfigureAppConfiguration((_, configuration) => configuration.AddInMemoryCollection(
                 new Dictionary<string, string?>
@@ -66,6 +74,11 @@ public sealed class RequestContractTests
         using var factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
         {
             builder.UseEnvironment("Testing");
+            builder.ConfigureServices(services =>
+            {
+                services.RemoveAll<LegacyPalaceArchiveExecution>();
+                services.AddSingleton(new LegacyPalaceArchiveExecution(true));
+            });
             builder.UseSetting("Authentication:Jwt:SigningKey", "request-contract-test-jwt-key-not-for-production");
             builder.UseSetting("CatalogContent:RunsEnabled", "true");
             builder.UseSetting("Outbox:DispatcherEnabled", "false");

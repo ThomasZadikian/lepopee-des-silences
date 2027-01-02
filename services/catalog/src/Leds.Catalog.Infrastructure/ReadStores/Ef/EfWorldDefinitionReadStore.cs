@@ -1,3 +1,4 @@
+using Leds.Catalog.Domain.CatalogContent;
 using Leds.Catalog.Application.Worlds.Dtos;
 using Leds.Catalog.Application.Worlds.Ports;
 using Leds.Catalog.Infrastructure.Persistence;
@@ -17,7 +18,7 @@ public sealed class EfWorldDefinitionReadStore : IWorldDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(e => new WorldDefinitionDto(
+        return entities.Where(e => !RetiredPalaceContent.World(e.Key)).Select(e => new WorldDefinitionDto(
             e.Id, e.Key, e.DisplayName, e.EntryRoomDefinition.Key, e.Version, e.Status)).ToArray();
     }
 }

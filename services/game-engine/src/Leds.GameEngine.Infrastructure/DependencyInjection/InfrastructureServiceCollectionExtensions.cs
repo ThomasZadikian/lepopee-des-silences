@@ -157,7 +157,7 @@ public static class InfrastructureServiceCollectionExtensions
 
         services.AddSingleton<ICombatantTypeProfileProvider, EmotionalTypeProfileProvider>();
         services.AddSingleton<ICombatSkillEffectResolver, CombatSkillEffectResolver>();
-        RegisterCanonBossBehaviors(services);
+        // The historical encounter scripts are registered only by the archive test harness.
         services.AddSingleton<IEncounterCompositionPolicy, EncounterCompositionPolicy>();
         services.AddSingleton<CombatEncounterDraftGenerator>();
         services.AddSingleton<ICombatEncounterDraftGenerator>(provider => provider.GetRequiredService<CombatEncounterDraftGenerator>());
@@ -198,7 +198,7 @@ public static class InfrastructureServiceCollectionExtensions
 
     // Scripted phases for the canon room bosses. Each is matched against the boss
     // combatant's SourceKey; an enemy with no registered behavior uses the generic AI.
-    private static void RegisterCanonBossBehaviors(IServiceCollection services)
+    public static void RegisterLegacyPalaceArchiveBossBehaviors(IServiceCollection services)
     {
         services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.ImperatriceVipereBossBehavior>();
         services.AddSingleton<IBossBehavior, Leds.GameEngine.Application.Combats.EnemyTurns.Bossing.Canon.PapeLouisXviiBossBehavior>();

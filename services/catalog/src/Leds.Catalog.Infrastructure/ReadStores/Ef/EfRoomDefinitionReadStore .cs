@@ -1,3 +1,4 @@
+using Leds.Catalog.Domain.CatalogContent;
 using Leds.Catalog.Application.Rooms.Dtos;
 using Leds.Catalog.Application.Rooms.Ports;
 using Leds.Catalog.Infrastructure.Persistence;
@@ -17,9 +18,11 @@ public sealed class EfRoomDefinitionReadStore : IRoomDefinitionReadStore
             .Include(e => e.WorldDefinition)
             .Include(e => e.ReachableTo)
                 .ThenInclude(r => r.ToRoomDefinition)
+                    .ThenInclude(r => r.WorldDefinition)
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
+        entities = entities.Where(e => !RetiredPalaceContent.Room(e.Key, e.WorldDefinition?.Key)).ToList();
         return entities.Select(e => new RoomDefinitionDto(
             e.Id, e.Key, e.DisplayName, e.Description, e.NarrativeText,
             e.RoomFamily, e.RoomRarity, e.Theme, e.MinDepth, e.MaxDepth, e.BaseWeight, e.SelectionGroup,
@@ -43,6 +46,7 @@ public sealed class EfRoomDefinitionReadStore : IRoomDefinitionReadStore
         RoomDefinitionEntity room, IReadOnlyCollection<RoomDefinitionEntity> allRooms)
     {
         var listedKeys = room.ReachableTo
+            .Where(r => !RetiredPalaceContent.Room(r.ToRoomDefinition.Key, r.ToRoomDefinition.WorldDefinition?.Key))
             .Select(r => r.ToRoomDefinition.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
 

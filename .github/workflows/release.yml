@@ -8,6 +8,7 @@ on:
       - feature/noooluth-exploration
       - feature/noooluth-visual-polish
       - feature/horizon-combat
+      - feature/decommission-palais
   workflow_dispatch:
   workflow_run:
     workflows:
@@ -28,7 +29,7 @@ jobs:
   windows:
     if: >-
       (github.event_name == 'push' &&
-       (github.ref == 'refs/heads/feature/native-godot' || github.ref == 'refs/heads/feature/introduction' || github.ref == 'refs/heads/feature/noooluth-exploration' || github.ref == 'refs/heads/feature/noooluth-visual-polish' || github.ref == 'refs/heads/feature/horizon-combat')) ||
+       (github.ref == 'refs/heads/feature/native-godot' || github.ref == 'refs/heads/feature/introduction' || github.ref == 'refs/heads/feature/noooluth-exploration' || github.ref == 'refs/heads/feature/noooluth-visual-polish' || github.ref == 'refs/heads/feature/horizon-combat' || github.ref == 'refs/heads/feature/decommission-palais')) ||
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.conclusion == 'success' &&

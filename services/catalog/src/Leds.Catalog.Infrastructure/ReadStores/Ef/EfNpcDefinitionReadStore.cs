@@ -30,7 +30,7 @@ public sealed class EfNpcDefinitionReadStore : INpcDefinitionReadStore
             .Where(e => e.Status == "Active")
             .ToListAsync(cancellationToken);
 
-        return entities.Select(MapToDomain).ToArray();
+        return entities.Where(e => !RetiredPalaceContent.Npc(e.Key)).Select(MapToDomain).ToArray();
     }
 
     private static INpcDefinition MapToDomain(NpcDefinitionEntity entity)
